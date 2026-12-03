@@ -2,7 +2,7 @@ import { formatPence } from '@sa/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { ProductMark } from '../components/ProductMark';
+import { ProductPhoto } from '../components/ProductPhoto';
 import { ApiError, apiFetch, fetchMe } from '../lib/api';
 import { useSession } from '../lib/session';
 
@@ -25,6 +25,7 @@ type Product = {
   categoryName: string | null;
   categorySlug: string | null;
   brandName: string | null;
+  imagePath: string | null;
   variants: Variant[];
 };
 
@@ -81,17 +82,17 @@ export function ProductPage() {
   const actionError = reserve.error ?? purchase.error;
 
   return (
-    <section className="mx-auto grid max-w-6xl gap-10 px-4 py-12 lg:grid-cols-[0.9fr_1.1fr]">
-      <ProductMark name={item.name} />
+    <section className="mx-auto grid max-w-6xl gap-10 px-4 py-10 lg:grid-cols-2">
+      <ProductPhoto name={item.name} imagePath={item.imagePath} />
       <div>
         <p className="text-sm tracking-[0.16em] text-pine uppercase">
           <Link to={item.categorySlug ? `/catalog/${item.categorySlug}` : '/catalog'}>{item.categoryName ?? 'Catalog'}</Link>
           {item.brandName ? ` · ${item.brandName}` : ''}
         </p>
-        <h1 className="mt-2 text-5xl text-pine-deep">{item.name}</h1>
+        <h1 className="mt-2 text-4xl text-pine-deep">{item.name}</h1>
         <p className="mt-4 max-w-xl text-lg leading-relaxed text-ink/75">{item.description}</p>
         {variant ? (
-          <div className="mt-8 rounded-3xl border border-line bg-white/70 p-6">
+          <div className="mt-8 border border-line bg-white p-6">
             <div className="flex flex-wrap items-end justify-between gap-4">
               <div>
                 {variant.wholesalePriceMinor !== undefined ? (

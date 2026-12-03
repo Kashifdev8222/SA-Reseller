@@ -26,6 +26,7 @@ type CardRow = {
   wholesale_from_minor: number | null;
   retail_from_minor: number | null;
   available_quantity: number | null;
+  image_path: string | null;
 };
 
 function slugify(value: string) {
@@ -57,6 +58,7 @@ function presentCard(row: CardRow, trade: boolean) {
     brandSlug: row.brand_slug,
     suggestedRetailMinor: row.retail_from_minor === null ? null : Number(row.retail_from_minor),
     inStock: available > 0,
+    imagePath: row.image_path,
     ...(trade
       ? {
           wholesaleFromMinor: row.wholesale_from_minor === null ? null : Number(row.wholesale_from_minor),
@@ -180,6 +182,12 @@ export function catalogRouter(env: ApiEnv) {
           balance.on_hand - balance.reserved_quantity - balance.payment_hold_quantity - balance.allocated_quantity;
         availableByVariant.set(balance.variant_id, (availableByVariant.get(balance.variant_id) ?? 0) + available);
       }
+      const { data: images } = await supabase
+        .from('product_images')
+        .select('storage_path, alt_text')
+        .eq('product_id', product.id)
+        .order('is_primary', { ascending: false })
+        .limit(4);
       const category = firstOf(product.categories as { name: string; slug: string } | { name: string; slug: string }[] | null);
       const brand = firstOf(product.brands as { name: string; slug: string } | { name: string; slug: string }[] | null);
       res.json({
@@ -193,6 +201,8 @@ export function catalogRouter(env: ApiEnv) {
           categorySlug: category?.slug ?? null,
           brandName: brand?.name ?? null,
           brandSlug: brand?.slug ?? null,
+          imagePath: images?.[0]?.storage_path ?? null,
+          images: (images ?? []).map((image) => ({ path: image.storage_path, alt: image.alt_text })),
           ...(trade ? { packingNotes: product.packing_notes } : {}),
           variants: (variants ?? []).map((variant) => {
             const available = availableByVariant.get(variant.id) ?? 0;

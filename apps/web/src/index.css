@@ -1,19 +1,19 @@
 @import 'tailwindcss';
 
 @theme {
-  --font-display: 'Fraunces', Georgia, serif;
-  --font-sans: 'Outfit', 'Segoe UI', sans-serif;
-  --color-ink: #1b1914;
-  --color-paper: #f4f0e6;
-  --color-pine: #1e4a38;
-  --color-pine-deep: #143328;
-  --color-clay: #b24a2f;
-  --color-line: #ddd4c4;
-  --color-mist: #ebe4d6;
+  --font-sans: 'Inter', 'Segoe UI', sans-serif;
+  --color-ink: #12141a;
+  --color-paper: #ffffff;
+  --color-pine: #1d4ed8;
+  --color-pine-deep: #0f172a;
+  --color-clay: #111827;
+  --color-line: #e6e8ee;
+  --color-mist: #f3f5f8;
+  --color-ok: #067647;
 }
 
 html {
-  background: var(--color-paper);
+  background: #ffffff;
   color: var(--color-ink);
 }
 
@@ -26,16 +26,16 @@ body {
 h1,
 h2,
 h3 {
-  font-family: var(--font-display);
-  font-weight: 560;
+  font-weight: 650;
+  letter-spacing: -0.03em;
 }
 
 .field {
   width: 100%;
-  border-radius: 1rem;
+  border-radius: 0.6rem;
   border: 1px solid var(--color-line);
   background: white;
-  padding: 0.75rem 1rem;
+  padding: 0.7rem 0.85rem;
 }
 
 .btn {
@@ -43,11 +43,12 @@ h3 {
   align-items: center;
   justify-content: center;
   gap: 0.4rem;
-  border-radius: 999px;
+  border-radius: 0.6rem;
   background: var(--color-pine);
-  color: var(--color-paper);
-  padding: 0.75rem 1.25rem;
-  font-weight: 500;
+  color: white;
+  padding: 0.7rem 1rem;
+  font-weight: 600;
+  font-size: 0.925rem;
 }
 
 .btn-clay {
@@ -56,41 +57,15 @@ h3 {
 }
 
 .btn-ghost {
-  background: transparent;
+  background: white;
   color: var(--color-ink);
   border: 1px solid var(--color-line);
 }
 
-.mark {
-  display: grid;
+.photo {
+  display: block;
   width: 100%;
-  aspect-ratio: 4 / 5;
-  place-items: center;
-  overflow: hidden;
-  border-radius: 1.25rem;
-  color: #f4f0e6;
-  position: relative;
-}
-
-.mark span {
-  font-family: var(--font-display);
-  font-size: clamp(2rem, 12vw, 4.5rem);
-  line-height: 1;
-}
-
-.mark-compact {
   aspect-ratio: 1;
-}
-
-.mark-compact span {
-  font-size: 1.35rem;
-}
-
-.mark::after {
-  content: '';
-  position: absolute;
-  inset: auto -10% -20% 30%;
-  height: 55%;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.14);
+  object-fit: cover;
+  background: var(--color-mist);
 }

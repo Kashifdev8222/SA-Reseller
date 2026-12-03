@@ -1,22 +1,24 @@
 import { useQuery } from '@tanstack/react-query';
-import { Menu, X } from 'lucide-react';
-import { useState } from 'react';
+import { Menu, Search, X } from 'lucide-react';
+import { useState, type FormEvent } from 'react';
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
-import { fetchMe } from '../lib/api';
+import { apiFetch, fetchMe } from '../lib/api';
 import { useSession } from '../lib/session';
 import { getBrowserSupabase } from '../lib/supabase';
+import { Logo } from './Logo';
 
-const links = [
-  { to: '/catalog', label: 'Catalog' },
-  { to: '/how-it-works', label: 'How it works' },
-  { to: '/about', label: 'About' },
-];
+type Category = { id: string; name: string; slug: string };
 
 export function SiteShell() {
   const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState('');
   const navigate = useNavigate();
   const { session } = useSession();
   const me = useQuery({ queryKey: ['me'], queryFn: fetchMe, enabled: Boolean(session) });
+  const categories = useQuery({
+    queryKey: ['categories'],
+    queryFn: () => apiFetch<{ data: Category[] }>('/catalog/categories'),
+  });
   const permissions = me.data?.data.permissions ?? [];
   const roles = me.data?.data.roles ?? [];
 
@@ -26,49 +28,76 @@ export function SiteShell() {
     navigate('/');
   }
 
+  function search(event: FormEvent) {
+    event.preventDefault();
+    setOpen(false);
+    navigate(query.trim() ? `/catalog?q=${encodeURIComponent(query.trim())}` : '/catalog');
+  }
+
   return (
-    <div className="min-h-screen bg-paper text-ink">
-      <header className="border-b border-line bg-pine-deep text-paper">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-4">
-          <Link to="/" className="font-display text-2xl tracking-tight" onClick={() => setOpen(false)}>
-            SA Reseller
-          </Link>
-          <nav className="hidden items-center gap-6 md:flex">
-            {links.map((link) => (
-              <NavLink
-                key={link.to}
-                to={link.to}
-                className={({ isActive }) =>
-                  isActive ? 'text-white' : 'text-paper/75 hover:text-white'
-                }
-              >
-                {link.label}
-              </NavLink>
-            ))}
-            <AccountLinks
-              signedIn={Boolean(session)}
-              roles={roles}
-              permissions={permissions}
-              onSignOut={signOut}
-              className="hidden items-center gap-6 md:flex"
-            />
+    <div className="min-h-screen bg-white text-ink">
+      <div className="bg-pine-deep text-center text-xs text-white">
+        <p className="px-4 py-2">UK warehouse · Prices in pounds · A reservation holds stock for 72 hours</p>
+      </div>
+      <header className="sticky top-0 z-20 border-b border-line bg-white">
+        <div className="mx-auto flex max-w-7xl items-center gap-4 px-4 py-3">
+          <Logo />
+          <form className="hidden min-w-0 flex-1 md:block" onSubmit={search}>
+            <label className="relative block">
+              <span className="sr-only">Search the catalog</span>
+              <Search className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-ink/40" size={18} />
+              <input
+                className="field py-2.5 pr-3 pl-10"
+                placeholder="Search products"
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+              />
+            </label>
+          </form>
+          <nav className="ml-auto hidden items-center gap-5 text-sm md:flex">
+            <NavLink to="/catalog" className={({ isActive }) => (isActive ? 'font-semibold' : 'text-ink/70')}>
+              Catalog
+            </NavLink>
+            <NavLink to="/how-it-works" className={({ isActive }) => (isActive ? 'font-semibold' : 'text-ink/70')}>
+              How it works
+            </NavLink>
+            <AccountLinks signedIn={Boolean(session)} roles={roles} permissions={permissions} onSignOut={signOut} />
           </nav>
           <button
             type="button"
-            className="md:hidden"
+            className="ml-auto md:hidden"
             aria-label={open ? 'Close menu' : 'Open menu'}
             onClick={() => setOpen((value) => !value)}
           >
             {open ? <X /> : <Menu />}
           </button>
         </div>
+        <nav className="mx-auto hidden max-w-7xl gap-5 overflow-x-auto px-4 pb-3 text-sm md:flex">
+          <Link to="/catalog" className="font-medium whitespace-nowrap">
+            All products
+          </Link>
+          {(categories.data?.data ?? []).map((category) => (
+            <Link key={category.id} to={`/catalog/${category.slug}`} className="whitespace-nowrap text-ink/70">
+              {category.name}
+            </Link>
+          ))}
+        </nav>
         {open ? (
-          <nav className="flex flex-col gap-3 border-t border-white/10 px-4 py-4 md:hidden">
-            {links.map((link) => (
-              <Link key={link.to} to={link.to} onClick={() => setOpen(false)}>
-                {link.label}
+          <div className="space-y-3 border-t border-line px-4 py-4 md:hidden">
+            <form onSubmit={search}>
+              <input className="field" placeholder="Search products" value={query} onChange={(event) => setQuery(event.target.value)} />
+            </form>
+            <Link to="/catalog" onClick={() => setOpen(false)}>
+              Catalog
+            </Link>
+            {(categories.data?.data ?? []).map((category) => (
+              <Link key={category.id} className="block" to={`/catalog/${category.slug}`} onClick={() => setOpen(false)}>
+                {category.name}
               </Link>
             ))}
+            <Link to="/how-it-works" onClick={() => setOpen(false)}>
+              How it works
+            </Link>
             <AccountLinks
               signedIn={Boolean(session)}
               roles={roles}
@@ -76,20 +105,43 @@ export function SiteShell() {
               onSignOut={signOut}
               onNavigate={() => setOpen(false)}
             />
-          </nav>
+          </div>
         ) : null}
       </header>
       <main>
         <Outlet />
       </main>
-      <footer className="mt-16 border-t border-line">
-        <div className="mx-auto flex max-w-6xl flex-col gap-4 px-4 py-8 text-sm text-ink/70 md:flex-row md:items-center md:justify-between">
-          <p>SA Reseller supplies the stock, the warehouse, and the delivery.</p>
-          <nav className="flex flex-wrap gap-4">
-            <Link to="/contact">Contact</Link>
-            <Link to="/terms">Terms</Link>
-            <Link to="/privacy">Privacy</Link>
-          </nav>
+      <footer className="mt-16 border-t border-line bg-mist">
+        <div className="mx-auto grid max-w-7xl gap-8 px-4 py-10 sm:grid-cols-2 lg:grid-cols-4">
+          <div>
+            <Logo />
+            <p className="mt-3 max-w-xs text-sm leading-relaxed text-ink/70">
+              SA Reseller keeps the stock, packs the order, and delivers it. Your customers buy from you.
+            </p>
+          </div>
+          <div>
+            <p className="text-sm font-semibold">Shop</p>
+            <div className="mt-3 grid gap-2 text-sm text-ink/70">
+              <Link to="/catalog">Catalog</Link>
+              <Link to="/how-it-works">How it works</Link>
+              <Link to="/about">About</Link>
+            </div>
+          </div>
+          <div>
+            <p className="text-sm font-semibold">Account</p>
+            <div className="mt-3 grid gap-2 text-sm text-ink/70">
+              <Link to="/sign-in">Sign in</Link>
+              <Link to="/register">Apply as a reseller</Link>
+            </div>
+          </div>
+          <div>
+            <p className="text-sm font-semibold">Legal</p>
+            <div className="mt-3 grid gap-2 text-sm text-ink/70">
+              <Link to="/contact">Contact</Link>
+              <Link to="/terms">Terms</Link>
+              <Link to="/privacy">Privacy</Link>
+            </div>
+          </div>
         </div>
       </footer>
     </div>
@@ -102,30 +154,28 @@ function AccountLinks({
   permissions,
   onSignOut,
   onNavigate,
-  className,
 }: {
   signedIn: boolean;
   roles: string[];
   permissions: string[];
   onSignOut: () => void;
   onNavigate?: () => void;
-  className?: string;
 }) {
   if (!signedIn) {
     return (
-      <div className={className}>
-        <Link to="/sign-in" className="text-paper/75 hover:text-white" onClick={onNavigate}>
+      <div className="flex items-center gap-4">
+        <Link to="/sign-in" className="text-ink/80" onClick={onNavigate}>
           Sign in
         </Link>
-        <Link to="/register" className="rounded-full bg-clay px-4 py-2 text-sm font-medium text-white" onClick={onNavigate}>
-          Become a reseller
+        <Link to="/register" className="btn px-3 py-2" onClick={onNavigate}>
+          Join
         </Link>
       </div>
     );
   }
 
   return (
-    <div className={className ?? 'flex flex-col gap-3'}>
+    <div className="flex flex-wrap items-center gap-4">
       {roles.includes('reseller') ? (
         <Link to="/app" onClick={onNavigate}>
           Reseller desk
@@ -141,7 +191,7 @@ function AccountLinks({
           Warehouse
         </Link>
       ) : null}
-      <button type="button" className="text-left" onClick={onSignOut}>
+      <button type="button" onClick={onSignOut}>
         Sign out
       </button>
     </div>

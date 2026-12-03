@@ -2,7 +2,7 @@ import { formatPence } from '@sa/contracts';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { ProductMark } from '../components/ProductMark';
+import { ProductPhoto } from '../components/ProductPhoto';
 import { apiFetch } from '../lib/api';
 
 type CatalogCard = {
@@ -16,6 +16,7 @@ type CatalogCard = {
   brandSlug: string | null;
   suggestedRetailMinor: number | null;
   inStock: boolean;
+  imagePath: string | null;
   wholesaleFromMinor?: number;
   availableQuantity?: number;
 };
@@ -68,7 +69,7 @@ export function CatalogPage() {
     <section className="mx-auto max-w-6xl px-4 py-12">
       <p className="text-sm tracking-[0.16em] text-pine uppercase">Wholesale catalog</p>
       <div className="mt-2 flex flex-wrap items-end justify-between gap-4">
-        <h1 className="text-5xl text-pine-deep">{title}</h1>
+        <h1 className="text-4xl text-pine-deep">{title}</h1>
         <p className="max-w-sm text-sm leading-relaxed text-ink/70">
           Guests see a suggested retail price and whether an item is in stock. Wholesale prices are shown to active resellers.
         </p>
@@ -130,37 +131,26 @@ export function CatalogPage() {
         <p className="mt-10 text-ink/70">No products match this search.</p>
       ) : null}
 
-      <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="mt-8 grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4">
         {(products.data?.data ?? []).map((product) => (
-          <Link key={product.id} to={`/catalog/product/${product.slug}`} className="rounded-3xl border border-line bg-white/70 p-3 transition hover:-translate-y-0.5">
-            <ProductMark name={product.name} />
-            <div className="px-2 pb-3 pt-4">
-              <p className="text-xs tracking-[0.14em] text-ink/50 uppercase">{product.brandName ?? 'SA Reseller'}</p>
-              <h2 className="mt-1 text-3xl text-pine-deep">{product.name}</h2>
-              <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-ink/70">{product.description}</p>
-              <div className="mt-4 flex items-end justify-between gap-3">
-                <div>
-                  {product.wholesaleFromMinor !== undefined ? (
-                    <>
-                      <p className="text-xs text-ink/50">Wholesale</p>
-                      <p className="text-lg">{product.wholesaleFromMinor === null ? '—' : formatPence(product.wholesaleFromMinor)}</p>
-                    </>
-                  ) : (
-                    <>
-                      <p className="text-xs text-ink/50">Suggested retail</p>
-                      <p className="text-lg">
-                        {product.suggestedRetailMinor === null ? 'Sign in for trade price' : formatPence(product.suggestedRetailMinor)}
-                      </p>
-                    </>
-                  )}
-                </div>
-                <span className={`rounded-full px-3 py-1 text-xs ${product.inStock ? 'bg-pine text-paper' : 'bg-mist text-ink/70'}`}>
-                  {product.inStock ? 'In stock' : 'Out of stock'}
-                </span>
-              </div>
-              {product.availableQuantity !== undefined ? (
-                <p className="mt-2 text-xs text-ink/60">{product.availableQuantity} available to reserve or buy</p>
-              ) : null}
+          <Link key={product.id} to={`/catalog/product/${product.slug}`} className="border border-line bg-white">
+            <ProductPhoto name={product.name} imagePath={product.imagePath} />
+            <div className="p-3">
+              <p className="text-xs text-ink/50">{product.brandName ?? 'SA Reseller'}</p>
+              <h2 className="mt-1 text-base leading-snug font-medium tracking-normal">{product.name}</h2>
+              <p className="mt-2 text-sm font-semibold">
+                {product.wholesaleFromMinor !== undefined
+                  ? product.wholesaleFromMinor === null
+                    ? '—'
+                    : formatPence(product.wholesaleFromMinor)
+                  : product.suggestedRetailMinor === null
+                    ? 'Trade price on request'
+                    : formatPence(product.suggestedRetailMinor)}
+              </p>
+              <p className={`mt-1 text-xs ${product.inStock ? 'text-ok' : 'text-ink/50'}`}>
+                {product.inStock ? 'In stock' : 'Out of stock'}
+                {product.availableQuantity !== undefined ? ` · ${product.availableQuantity} available` : ''}
+              </p>
             </div>
           </Link>
         ))}

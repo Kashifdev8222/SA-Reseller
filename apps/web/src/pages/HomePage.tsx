@@ -1,123 +1,105 @@
 import { formatPence } from '@sa/contracts';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowRight, BadgeCheck, Clock3, PackageCheck, Store, Warehouse } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { ProductMark } from '../components/ProductMark';
-import { apiFetch, fetchHealth } from '../lib/api';
-
-const steps = [
-  {
-    icon: Warehouse,
-    title: 'Reserve or purchase',
-    body: 'Choose wholesale stock from the catalog. A reservation holds units for 72 hours. A purchase is confirmed only after the full wholesale price is paid online.',
-  },
-  {
-    icon: Store,
-    title: 'Sell on your own channel',
-    body: 'You sell to your own customers, on your own terms. SA Reseller does not take that payment and does not run a shopper account.',
-  },
-  {
-    icon: PackageCheck,
-    title: 'Request fulfillment',
-    body: 'Send the delivery details. Parcels to your customer carry your brand. Parcels to you use operational packaging. Delivery is quoted before you confirm.',
-  },
-];
+import { ProductPhoto } from '../components/ProductPhoto';
+import { apiFetch } from '../lib/api';
 
 type Card = {
   id: string;
   name: string;
   slug: string;
   brandName: string | null;
+  categoryName: string | null;
   suggestedRetailMinor: number | null;
+  wholesaleFromMinor?: number;
   inStock: boolean;
+  imagePath: string | null;
 };
 
+type Category = { id: string; name: string; slug: string };
+
 export function HomePage() {
-  const health = useQuery({ queryKey: ['health'], queryFn: fetchHealth, retry: false });
   const products = useQuery({
     queryKey: ['home-catalog'],
-    queryFn: () => apiFetch<{ data: Card[] }>('/catalog/products?limit=3&sort=newest'),
+    queryFn: () => apiFetch<{ data: Card[] }>('/catalog/products?limit=8&sort=newest'),
+  });
+  const categories = useQuery({
+    queryKey: ['categories'],
+    queryFn: () => apiFetch<{ data: Category[] }>('/catalog/categories'),
   });
 
   return (
     <div>
-      <section className="border-b border-line bg-pine-deep text-paper">
-        <div className="mx-auto grid max-w-6xl gap-12 px-4 py-16 md:grid-cols-[1.3fr_0.7fr] md:py-24">
+      <section className="border-b border-line bg-mist">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-end justify-between gap-6 px-4 py-10">
           <div>
-            <p className="text-sm tracking-[0.18em] text-paper/70 uppercase">United Kingdom · Pounds sterling</p>
-            <h1 className="mt-4 max-w-xl text-5xl leading-[1.02] md:text-7xl">Stock you can sell without holding it yourself.</h1>
-            <p className="mt-6 max-w-xl text-lg leading-relaxed text-paper/80">
-              SA Reseller owns the catalog and the warehouse. You reserve or buy at wholesale, sell through your own channels, and we pack and deliver.
-            </p>
-            <div className="mt-8 flex flex-wrap gap-3">
-              <Link to="/catalog" className="btn bg-paper text-pine-deep">
-                Browse the catalog
-              </Link>
-              <Link to="/register" className="btn btn-clay">
-                Apply as a reseller
-              </Link>
-            </div>
+            <p className="text-sm font-medium text-pine">Wholesale catalog</p>
+            <h1 className="mt-2 max-w-xl text-4xl text-pine-deep md:text-5xl">Stock in our warehouse. Sell it on your channel.</h1>
           </div>
-          <div className="grid gap-3">
-            {(products.data?.data ?? []).slice(0, 3).map((product) => (
-              <Link key={product.id} to={`/catalog/product/${product.slug}`} className="grid grid-cols-[4.5rem_1fr] items-center gap-4 rounded-2xl bg-white/10 p-3">
-                <div className="scale-90">
-                  <ProductMark name={product.name} compact />
-                </div>
-                <div>
-                  <p className="text-xs tracking-widest text-paper/60 uppercase">{product.brandName}</p>
-                  <p className="font-display text-2xl">{product.name}</p>
-                  <p className="text-sm text-paper/75">
-                    {product.suggestedRetailMinor === null ? 'Trade price on request' : `Suggested retail ${formatPence(product.suggestedRetailMinor)}`}
-                    {' · '}
-                    {product.inStock ? 'In stock' : 'Out of stock'}
-                  </p>
-                </div>
-              </Link>
-            ))}
-            {products.isLoading ? <p className="text-paper/70">Loading the catalog…</p> : null}
-          </div>
+          <Link to="/catalog" className="btn">
+            Shop all products
+          </Link>
         </div>
       </section>
 
-      <section className="mx-auto grid max-w-6xl gap-4 px-4 py-10 md:grid-cols-3">
-        <article className="rounded-3xl bg-mist p-6">
-          <Clock3 className="text-clay" />
-          <h2 className="mt-4 text-2xl">72 hours</h2>
-          <p className="mt-2 text-sm leading-relaxed text-ink/75">A reservation holds the quantity, then releases whatever is still reserved. There is no deposit.</p>
-        </article>
-        <article className="rounded-3xl bg-mist p-6">
-          <BadgeCheck className="text-clay" />
-          <h2 className="mt-4 text-2xl">Paid in full</h2>
-          <p className="mt-2 text-sm leading-relaxed text-ink/75">Wholesale stock is allocated only after the full amount is paid online to SA Reseller.</p>
-        </article>
-        <article className="rounded-3xl bg-mist p-6">
-          <PackageCheck className="text-clay" />
-          <h2 className="mt-4 text-2xl">Your brand</h2>
-          <p className="mt-2 text-sm leading-relaxed text-ink/75">Parcels to your customer can show your brand. Packing itself is a warehouse step, not a charge.</p>
-        </article>
+      <section className="mx-auto max-w-7xl px-4 py-8">
+        <div className="flex items-end justify-between gap-4">
+          <h2 className="text-2xl">New in the warehouse</h2>
+          <Link to="/catalog" className="text-sm font-semibold text-pine">
+            See all
+          </Link>
+        </div>
+        <div className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4">
+          {(products.data?.data ?? []).map((product) => (
+            <Link key={product.id} to={`/catalog/product/${product.slug}`} className="group border border-line bg-white">
+              <ProductPhoto name={product.name} imagePath={product.imagePath} />
+              <div className="p-3">
+                <p className="text-xs text-ink/50">{product.brandName}</p>
+                <h3 className="mt-1 text-base leading-snug font-medium tracking-normal">{product.name}</h3>
+                <p className="mt-2 text-sm font-semibold">
+                  {product.wholesaleFromMinor !== undefined
+                    ? formatPence(product.wholesaleFromMinor)
+                    : product.suggestedRetailMinor === null
+                      ? 'Trade price on request'
+                      : formatPence(product.suggestedRetailMinor)}
+                </p>
+                <p className={`mt-1 text-xs ${product.inStock ? 'text-ok' : 'text-ink/45'}`}>
+                  {product.inStock ? 'In stock' : 'Out of stock'}
+                </p>
+              </div>
+            </Link>
+          ))}
+        </div>
+        {products.isLoading ? <p className="mt-6 text-sm text-ink/60">Loading products…</p> : null}
       </section>
 
-      <section className="border-y border-line bg-white/40">
-        <div className="mx-auto grid max-w-6xl gap-8 px-4 py-14 md:grid-cols-3">
-          {steps.map((step) => (
-            <article key={step.title}>
-              <step.icon className="text-clay" />
-              <h2 className="mt-4 text-2xl">{step.title}</h2>
-              <p className="mt-2 leading-relaxed text-ink/75">{step.body}</p>
-            </article>
+      <section className="border-y border-line bg-mist">
+        <div className="mx-auto grid max-w-7xl gap-6 px-4 py-8 sm:grid-cols-2 lg:grid-cols-4">
+          {(categories.data?.data ?? []).slice(0, 4).map((category) => (
+            <Link key={category.id} to={`/catalog/${category.slug}`} className="bg-white p-5">
+              <p className="text-xs text-ink/50">Category</p>
+              <h2 className="mt-1 text-2xl">{category.name}</h2>
+            </Link>
           ))}
         </div>
       </section>
 
-      <section className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-4 py-12">
-        <p className="text-sm text-ink/60">
-          API {health.isSuccess ? 'reachable' : health.isError ? 'not reachable' : 'checking'}
-          {health.data ? ` · database ${health.data.data.database.replaceAll('_', ' ')}` : ''}
-        </p>
-        <Link to="/how-it-works" className="inline-flex items-center gap-2 text-pine">
-          See the workflow <ArrowRight size={18} />
-        </Link>
+      <section className="mx-auto grid max-w-7xl gap-8 px-4 py-12 md:grid-cols-3">
+        <article>
+          <p className="text-sm font-semibold text-pine">01</p>
+          <h2 className="mt-2 text-xl">Reserve or buy</h2>
+          <p className="mt-2 text-sm leading-relaxed text-ink/70">Hold units for 72 hours, or purchase at the wholesale price. Payment online confirms the purchase.</p>
+        </article>
+        <article>
+          <p className="text-sm font-semibold text-pine">02</p>
+          <h2 className="mt-2 text-xl">Sell it yourself</h2>
+          <p className="mt-2 text-sm leading-relaxed text-ink/70">Your customer pays you. They do not create an account on SA Reseller.</p>
+        </article>
+        <article>
+          <p className="text-sm font-semibold text-pine">03</p>
+          <h2 className="mt-2 text-xl">We pack and send</h2>
+          <p className="mt-2 text-sm leading-relaxed text-ink/70">Parcels to your customer can carry your brand. Packing is a warehouse step, not a charge.</p>
+        </article>
       </section>
     </div>
   );
