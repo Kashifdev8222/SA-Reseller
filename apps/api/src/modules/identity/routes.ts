@@ -273,7 +273,7 @@ export function identityRouter(env: ApiEnv, resolveActor?: AuthResolver) {
       const { data, error, count } = await supabase
         .from('reseller_profiles')
         .select(
-          'id, status, business_name, contact_name, phone, brand_name, branding_details, profiles(email, full_name)',
+          'id, status, business_name, contact_name, phone, brand_name, branding_details, profiles!reseller_profiles_profile_id_fkey(email, full_name)',
           { count: 'exact' },
         )
         .order('created_at', { ascending: false })

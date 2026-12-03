@@ -103,12 +103,21 @@ test('a pending reseller cannot reserve stock', async () => {
   });
 });
 
-test('an active reseller passes the trading check and finds reservations not open yet', async () => {
+test('an active reseller passes the trading check and must send a reservation', async () => {
   await withServer(async (base) => {
     const response = await post(base, '/reservations', 'active');
     const body = await response.json();
+    assert.equal(response.status, 400);
+    assert.equal(body.error.code, 'VALIDATION_ERROR');
+  });
+});
+
+test('checkout stays closed until a payment provider is configured', async () => {
+  await withServer(async (base) => {
+    const response = await post(base, '/payments/checkout', 'active');
+    const body = await response.json();
     assert.equal(response.status, 409);
-    assert.equal(body.error.code, 'CONFLICT');
+    assert.equal(body.error.code, 'NOT_CONFIGURED');
   });
 });
 

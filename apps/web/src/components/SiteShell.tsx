@@ -9,6 +9,7 @@ import { getBrowserSupabase } from '../lib/supabase';
 const links = [
   { to: '/catalog', label: 'Catalog' },
   { to: '/how-it-works', label: 'How it works' },
+  { to: '/about', label: 'About' },
 ];
 
 export function SiteShell() {
@@ -82,9 +83,13 @@ export function SiteShell() {
         <Outlet />
       </main>
       <footer className="mt-16 border-t border-line">
-        <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 py-8 text-sm text-ink/70 md:flex-row md:justify-between">
+        <div className="mx-auto flex max-w-6xl flex-col gap-4 px-4 py-8 text-sm text-ink/70 md:flex-row md:items-center md:justify-between">
           <p>SA Reseller supplies the stock, the warehouse, and the delivery.</p>
-          <p>Your customers buy from you. They do not sign up here.</p>
+          <nav className="flex flex-wrap gap-4">
+            <Link to="/contact">Contact</Link>
+            <Link to="/terms">Terms</Link>
+            <Link to="/privacy">Privacy</Link>
+          </nav>
         </div>
       </footer>
     </div>

@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { Link } from 'react-router-dom';
+import { DeskNav } from '../components/DeskNav';
 import { ApiError, apiFetch, fetchMe } from '../lib/api';
 import { zodFormResolver } from '../lib/form';
 
@@ -81,8 +82,15 @@ export function ResellerDeskPage() {
       <p className="mt-4 leading-relaxed text-ink/75">
         {tradingClosed
           ? `This account is ${status}. You can keep your profile up to date. Reserving, purchasing, and fulfillment stay closed until the account is active.`
-          : 'Your account is active. The catalog and purchasing screens open in the next release.'}
+          : 'Your account is active. Open the catalog to reserve stock for 72 hours or record a purchase. Payment is not connected yet, so a purchase is not allocated.'}
       </p>
+      <DeskNav
+        links={[
+          { to: '/app', label: 'Profile', end: true },
+          { to: '/app/orders', label: 'Reservations' },
+          { to: '/catalog', label: 'Catalog' },
+        ]}
+      />
       <form className="mt-8 grid gap-4" onSubmit={form.handleSubmit((values) => save.mutate(values))}>
         <label className="text-sm">
           Business name

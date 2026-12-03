@@ -1,8 +1,8 @@
 # SA Reseller progress
 
-Last updated: 3 December 2026. Phase 1 foundation is in the repository.
+Last updated: 3 December 2026.
 
-Current phase: **Phase 2 — Authentication and roles, built locally.** The live site stays on the Phase 1 deploy until this code is pushed. Sign-in, reseller registration, staff invitation, and permission checks are in the API and the site. A pending reseller can edit a profile and cannot reserve, purchase, or request fulfillment. BD-02 stays open: new accounts are stored as pending, and Supabase handles email confirmation when that project setting is on. VAT registration, price-entry mode, checkout-hold length, delivery prices, and the payment provider remain unset.
+Current phase: **Phases 3 to 5 are in the repository and need a push to reach the live site.** The public catalog, admin catalog and stock tools, 72-hour reservations, and unpaid purchases are built. Checkout stays closed because the payment provider and the checkout-hold duration are not chosen. Fulfillment is not open yet. VAT registration, price-entry mode, and delivery prices remain unset.
 
 ## Business model on record
 
@@ -15,9 +15,9 @@ SA Reseller supplies the catalog, warehouse, packing, and delivery. A reseller r
 | 0 | Discovery and architecture | Complete |
 | 1 | Project foundation | Built. Hosted Supabase is not connected yet |
 | 2 | Authentication and roles | Built locally. Not on the live site until the next push |
-| 3 | Public website and catalog | Not started |
-| 4 | Admin product and warehouse | Not started |
-| 5 | Reseller dashboard, reservations, purchases | Not started |
+| 3 | Public website and catalog | Built. Guests see suggested retail and in stock or out of stock. Wholesale price and exact quantity are for an active reseller or staff |
+| 4 | Admin product and warehouse | Built. Products, the default London warehouse, and stock receipts |
+| 5 | Reseller dashboard, reservations, purchases | Built. Reservations hold stock for 72 hours. Purchases stay awaiting payment and do not allocate |
 | 6 | Fulfillment requests | Not started |
 | 7 | Packing, delivery, tracking | Not started |
 | 8 | Payments and invoices | Not started |

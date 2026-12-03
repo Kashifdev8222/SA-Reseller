@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import type { z } from 'zod';
+import { DeskNav } from '../components/DeskNav';
 import { ApiError, apiFetch, fetchMe } from '../lib/api';
 import { zodFormResolver } from '../lib/form';
 
@@ -46,7 +47,14 @@ export function AdminDeskPage() {
   return (
     <section className="mx-auto max-w-5xl px-4 py-16">
       <p className="text-sm tracking-[0.16em] text-pine uppercase">Admin</p>
-      <h1 className="mt-2 text-4xl text-pine-deep">Resellers and staff</h1>
+      <h1 className="mt-2 text-5xl text-pine-deep">Resellers and staff</h1>
+      <DeskNav
+        links={[
+          { to: '/admin', label: 'Resellers', end: true },
+          { to: '/admin/catalog', label: 'Catalog' },
+          { to: '/admin/stock', label: 'Stock' },
+        ]}
+      />
       {canReview ? (
         <div className="mt-8 overflow-x-auto">
           <table className="w-full text-left text-sm">
@@ -59,6 +67,13 @@ export function AdminDeskPage() {
               </tr>
             </thead>
             <tbody>
+              {resellers.isError ? (
+                <tr>
+                  <td colSpan={4} className="py-3 text-clay">
+                    {resellers.error instanceof ApiError ? resellers.error.message : 'Resellers could not be loaded.'}
+                  </td>
+                </tr>
+              ) : null}
               {(resellers.data?.data ?? []).map((row) => (
                 <tr key={row.id} className="border-b border-line">
                   <td className="py-3">
@@ -67,14 +82,14 @@ export function AdminDeskPage() {
                   </td>
                   <td>{row.contactName}</td>
                   <td className="capitalize">{row.status}</td>
-                  <td className="space-x-2 text-right">
-                    <button type="button" className="underline" onClick={() => review.mutate({ id: row.id, action: 'approve' })}>
+                  <td className="space-x-2 py-3 text-right">
+                    <button type="button" className="btn px-3 py-1 text-sm" onClick={() => review.mutate({ id: row.id, action: 'approve' })}>
                       Approve
                     </button>
-                    <button type="button" className="underline" onClick={() => review.mutate({ id: row.id, action: 'reject' })}>
+                    <button type="button" className="btn btn-ghost px-3 py-1 text-sm" onClick={() => review.mutate({ id: row.id, action: 'reject' })}>
                       Reject
                     </button>
-                    <button type="button" className="underline" onClick={() => review.mutate({ id: row.id, action: 'suspend' })}>
+                    <button type="button" className="btn btn-ghost px-3 py-1 text-sm" onClick={() => review.mutate({ id: row.id, action: 'suspend' })}>
                       Suspend
                     </button>
                   </td>

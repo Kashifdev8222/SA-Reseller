@@ -2,14 +2,18 @@ import { type ReactNode } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { SiteShell } from './components/SiteShell';
 import { useSession } from './lib/session';
+import { AdminCatalogPage } from './pages/AdminCatalogPage';
 import { AdminDeskPage } from './pages/AdminDeskPage';
+import { AdminStockPage } from './pages/AdminStockPage';
 import { CatalogPage } from './pages/CatalogPage';
 import { HomePage } from './pages/HomePage';
 import { HowItWorksPage } from './pages/HowItWorksPage';
+import { InfoPage } from './pages/InfoPage';
+import { ProductPage } from './pages/ProductPage';
 import { RegisterPage } from './pages/RegisterPage';
 import { ResellerDeskPage } from './pages/ResellerDeskPage';
+import { ResellerOrdersPage } from './pages/ResellerOrdersPage';
 import { SignInPage } from './pages/SignInPage';
-import { WarehouseDeskPage } from './pages/WarehouseDeskPage';
 
 function RequireSession({ children }: { children: ReactNode }) {
   const { ready, session } = useSession();
@@ -24,7 +28,13 @@ export function App() {
       <Route element={<SiteShell />}>
         <Route index element={<HomePage />} />
         <Route path="catalog" element={<CatalogPage />} />
+        <Route path="catalog/product/:slug" element={<ProductPage />} />
+        <Route path="catalog/:categorySlug" element={<CatalogPage />} />
         <Route path="how-it-works" element={<HowItWorksPage />} />
+        <Route path="about" element={<InfoPage page="about" />} />
+        <Route path="contact" element={<InfoPage page="contact" />} />
+        <Route path="terms" element={<InfoPage page="terms" />} />
+        <Route path="privacy" element={<InfoPage page="privacy" />} />
         <Route path="sign-in" element={<SignInPage />} />
         <Route path="login" element={<SignInPage />} />
         <Route path="register" element={<RegisterPage />} />
@@ -37,6 +47,14 @@ export function App() {
           }
         />
         <Route
+          path="app/orders"
+          element={
+            <RequireSession>
+              <ResellerOrdersPage />
+            </RequireSession>
+          }
+        />
+        <Route
           path="admin"
           element={
             <RequireSession>
@@ -45,10 +63,26 @@ export function App() {
           }
         />
         <Route
+          path="admin/catalog"
+          element={
+            <RequireSession>
+              <AdminCatalogPage />
+            </RequireSession>
+          }
+        />
+        <Route
+          path="admin/stock"
+          element={
+            <RequireSession>
+              <AdminStockPage />
+            </RequireSession>
+          }
+        />
+        <Route
           path="warehouse"
           element={
             <RequireSession>
-              <WarehouseDeskPage />
+              <AdminStockPage />
             </RequireSession>
           }
         />

@@ -1,49 +1,168 @@
+import { purchaseCreateSchema, reservationCreateSchema } from '@sa/contracts';
 import { Router } from 'express';
 import type { ApiEnv } from '../../lib/env.js';
+import { beginIdempotency, finishIdempotency } from '../../lib/idempotency.js';
+import { throwRpc } from '../../lib/rpc.js';
+import { getServiceClient } from '../../lib/supabase.js';
 import {
   asyncRoute,
   requireAuth,
   requirePermission,
   requireTradingReseller,
+  type Actor,
   type AuthResolver,
 } from '../../middleware/access.js';
 import { AppError } from '../../middleware/error.js';
 
 function notOpen(name: string) {
   return asyncRoute(async () => {
-    throw new AppError(409, 'CONFLICT', `${name} is not open yet`);
+    throw new AppError(409, 'CONFLICT', `${name} is not open yet.`);
   });
 }
 
-/**
- * Stock and fulfillment writes. The permission check runs first, then the
- * active-reseller check. Later phases replace the "not open yet" handlers.
- */
 export function tradingRouter(env: ApiEnv, resolveActor?: AuthResolver) {
   const router = Router();
   const auth = requireAuth(env, resolveActor);
+
+  router.get(
+    '/reservations',
+    auth,
+    requirePermission('reservation.read'),
+    asyncRoute(async (_req, res) => {
+      const actor = res.locals.actor as Actor;
+      const supabase = getServiceClient(env);
+      let request = supabase
+        .from('reservations')
+        .select(
+          'id, status, expires_at, created_at, reseller_profile_id, reservation_items(quantity, wholesale_price_minor, gross_amount_minor, status, product_variants(sku, name, products(name, slug)))',
+        )
+        .order('created_at', { ascending: false });
+      if (!actor.permissions.includes('admin.access')) {
+        request = request.eq('reseller_profile_id', actor.reseller?.id ?? '00000000-0000-0000-0000-000000000000');
+      }
+      const { data, error } = await request;
+      if (error) throw new AppError(409, 'CONFLICT', 'Reservations could not be loaded.');
+      res.json({ data: (data ?? []).map(presentReservation) });
+    }),
+  );
 
   router.post(
     '/reservations',
     auth,
     requirePermission('reservation.create'),
     requireTradingReseller,
-    notOpen('Reservations'),
+    asyncRoute(async (req, res) => {
+      const actor = res.locals.actor as Actor;
+      const body = reservationCreateSchema.parse(req.body);
+      const prior = await beginIdempotency(env, req, actor.profileId, body);
+      if (prior.replay) {
+        res.status(prior.status).json(prior.replay);
+        return;
+      }
+      const supabase = getServiceClient(env);
+      const { data, error } = await supabase.rpc('create_reservation', {
+        p_reseller_profile_id: actor.reseller!.id,
+        p_variant_id: body.variantId,
+        p_warehouse_id: body.warehouseId ?? null,
+        p_quantity: body.quantity,
+        p_actor_profile_id: actor.profileId,
+      });
+      if (error) throwRpc(error);
+      const payload = { data };
+      await finishIdempotency(env, req, actor.profileId, prior.key, prior.requestHash, 201, payload, res);
+    }),
   );
+
+  router.post(
+    '/reservations/:id/cancel',
+    auth,
+    requirePermission('reservation.read'),
+    asyncRoute(async (req, res) => {
+      const actor = res.locals.actor as Actor;
+      const supabase = getServiceClient(env);
+      const { data: row, error: readError } = await supabase
+        .from('reservations')
+        .select('id, reseller_profile_id')
+        .eq('id', req.params.id)
+        .maybeSingle();
+      if (readError) throw new AppError(409, 'CONFLICT', 'The reservation could not be loaded.');
+      if (!row) throw new AppError(404, 'NOT_FOUND', 'Reservation not found.');
+      const owns = actor.reseller?.id === row.reseller_profile_id;
+      if (!owns && !actor.permissions.includes('admin.access')) {
+        throw new AppError(403, 'FORBIDDEN', 'You do not have permission for this action.');
+      }
+      const { data, error } = await supabase.rpc('cancel_reservation', {
+        p_reservation_id: row.id,
+        p_actor_profile_id: actor.profileId,
+      });
+      if (error) throwRpc(error);
+      res.json({ data });
+    }),
+  );
+
+  router.get(
+    '/purchases',
+    auth,
+    requirePermission('purchase.read'),
+    asyncRoute(async (_req, res) => {
+      const actor = res.locals.actor as Actor;
+      const supabase = getServiceClient(env);
+      let request = supabase
+        .from('purchases')
+        .select(
+          'id, status, gross_minor, net_minor, vat_minor, currency_code, created_at, purchase_items(quantity, wholesale_price_minor, gross_amount_minor, product_variants(sku, products(name, slug)))',
+        )
+        .order('created_at', { ascending: false });
+      if (!actor.permissions.includes('admin.access')) {
+        request = request.eq('reseller_profile_id', actor.reseller?.id ?? '00000000-0000-0000-0000-000000000000');
+      }
+      const { data, error } = await request;
+      if (error) throw new AppError(409, 'CONFLICT', 'Purchases could not be loaded.');
+      res.json({ data: (data ?? []).map(presentPurchase) });
+    }),
+  );
+
   router.post(
     '/purchases',
     auth,
     requirePermission('purchase.create'),
     requireTradingReseller,
-    notOpen('Purchases'),
+    asyncRoute(async (req, res) => {
+      const actor = res.locals.actor as Actor;
+      const body = purchaseCreateSchema.parse(req.body);
+      const prior = await beginIdempotency(env, req, actor.profileId, body);
+      if (prior.replay) {
+        res.status(prior.status).json(prior.replay);
+        return;
+      }
+      const supabase = getServiceClient(env);
+      const { data, error } = await supabase.rpc('create_purchase', {
+        p_reseller_profile_id: actor.reseller!.id,
+        p_variant_id: body.variantId,
+        p_warehouse_id: body.warehouseId ?? null,
+        p_quantity: body.quantity,
+        p_reservation_id: body.reservationId ?? null,
+      });
+      if (error) throwRpc(error);
+      const payload = { data };
+      await finishIdempotency(env, req, actor.profileId, prior.key, prior.requestHash, 201, payload, res);
+    }),
   );
+
   router.post(
     '/payments/checkout',
     auth,
     requirePermission('payment.checkout'),
     requireTradingReseller,
-    notOpen('Checkout'),
+    asyncRoute(async () => {
+      throw new AppError(
+        409,
+        'NOT_CONFIGURED',
+        'Online payment is not configured, so checkout cannot hold or allocate stock.',
+      );
+    }),
   );
+
   router.post(
     '/fulfillment-requests',
     auth,
@@ -53,4 +172,73 @@ export function tradingRouter(env: ApiEnv, resolveActor?: AuthResolver) {
   );
 
   return router;
+}
+
+function presentReservation(row: {
+  id: string;
+  status: string;
+  expires_at: string;
+  created_at: string;
+  reservation_items: unknown;
+}) {
+  const item = firstOf(
+    row.reservation_items as
+      | { quantity: number; wholesale_price_minor: number; gross_amount_minor: number; product_variants: unknown }
+      | { quantity: number; wholesale_price_minor: number; gross_amount_minor: number; product_variants: unknown }[]
+      | null,
+  );
+  const variant = firstOf(
+    item?.product_variants as { sku: string; products: unknown } | { sku: string; products: unknown }[] | null,
+  );
+  const product = variant ? firstOf(variant.products as { name: string; slug: string } | { name: string; slug: string }[] | null) : null;
+  return {
+    id: row.id,
+    status: row.status,
+    expiresAt: row.expires_at,
+    createdAt: row.created_at,
+    quantity: item?.quantity ?? 0,
+    wholesalePriceMinor: Number(item?.wholesale_price_minor ?? 0),
+    grossMinor: Number(item?.gross_amount_minor ?? 0),
+    sku: variant?.sku ?? '',
+    productName: product?.name ?? '',
+    productSlug: product?.slug ?? '',
+  };
+}
+
+function presentPurchase(row: {
+  id: string;
+  status: string;
+  gross_minor: number;
+  net_minor: number;
+  vat_minor: number;
+  currency_code: string;
+  created_at: string;
+  purchase_items: unknown;
+}) {
+  const item = firstOf(
+    row.purchase_items as
+      | { quantity: number; product_variants: unknown }
+      | { quantity: number; product_variants: unknown }[]
+      | null,
+  );
+  const variant = firstOf(item?.product_variants as { products: unknown } | { products: unknown }[] | null);
+  const product = variant ? firstOf(variant.products as { name: string; slug: string } | { name: string; slug: string }[] | null) : null;
+  return {
+    id: row.id,
+    status: row.status,
+    createdAt: row.created_at,
+    currencyCode: row.currency_code,
+    netMinor: Number(row.net_minor),
+    vatMinor: Number(row.vat_minor),
+    grossMinor: Number(row.gross_minor),
+    quantity: item?.quantity ?? 0,
+    productName: product?.name ?? '',
+    productSlug: product?.slug ?? '',
+    allocated: false,
+  };
+}
+
+function firstOf<T>(value: T | T[] | null | undefined): T | null {
+  if (!value) return null;
+  return Array.isArray(value) ? (value[0] ?? null) : value;
 }

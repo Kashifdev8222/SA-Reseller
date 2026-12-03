@@ -108,6 +108,62 @@ export const pageQuerySchema = z.object({
   limit: z.coerce.number().int().positive().max(100).default(20),
 });
 
+export const catalogQuerySchema = pageQuerySchema.extend({
+  q: z.string().trim().optional(),
+  category: z.string().trim().optional(),
+  brand: z.string().trim().optional(),
+  minPrice: z.coerce.number().int().nonnegative().optional(),
+  maxPrice: z.coerce.number().int().nonnegative().optional(),
+  inStock: z.enum(['true', 'false']).optional(),
+  sort: z.enum(['newest', 'price_asc', 'price_desc', 'name']).default('newest'),
+});
+
+export const namedRecordSchema = z.object({
+  name: z.string().trim().min(1),
+});
+
+export const productWriteSchema = z.object({
+  name: z.string().trim().min(1),
+  description: z.string().trim().default(''),
+  categoryId: z.string().uuid().nullable().optional(),
+  brandId: z.string().uuid().nullable().optional(),
+  packingNotes: z.string().trim().nullable().optional(),
+  status: z.enum(['draft', 'active', 'archived']).default('active'),
+  sku: z.string().trim().min(1),
+  variantName: z.string().trim().min(1).default('Default'),
+  wholesalePriceMinor: z.number().int().nonnegative(),
+  suggestedRetailMinor: z.number().int().nonnegative().nullable().optional(),
+});
+
+export const warehouseWriteSchema = z.object({
+  code: z.string().trim().min(1),
+  name: z.string().trim().min(1),
+  line1: z.string().trim().nullable().optional(),
+  city: z.string().trim().nullable().optional(),
+  postalCode: z.string().trim().nullable().optional(),
+  isDefault: z.boolean().default(false),
+});
+
+export const receiptSchema = z.object({
+  warehouseId: z.string().uuid(),
+  variantId: z.string().uuid(),
+  quantity: z.number().int().positive(),
+  reason: z.string().trim().optional(),
+});
+
+export const reservationCreateSchema = z.object({
+  variantId: z.string().uuid(),
+  warehouseId: z.string().uuid().optional(),
+  quantity: z.number().int().positive(),
+});
+
+export const purchaseCreateSchema = z.object({
+  variantId: z.string().uuid(),
+  warehouseId: z.string().uuid().optional(),
+  quantity: z.number().int().positive(),
+  reservationId: z.string().uuid().optional(),
+});
+
 export type MeResponse = z.infer<typeof meResponseSchema>;
 export type ResellerProfileInput = z.infer<typeof resellerProfileSchema>;
 export type RegisterFormInput = z.infer<typeof registerFormSchema>;

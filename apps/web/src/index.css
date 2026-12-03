@@ -37,3 +37,60 @@ h3 {
   background: white;
   padding: 0.75rem 1rem;
 }
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  border-radius: 999px;
+  background: var(--color-pine);
+  color: var(--color-paper);
+  padding: 0.75rem 1.25rem;
+  font-weight: 500;
+}
+
+.btn-clay {
+  background: var(--color-clay);
+  color: white;
+}
+
+.btn-ghost {
+  background: transparent;
+  color: var(--color-ink);
+  border: 1px solid var(--color-line);
+}
+
+.mark {
+  display: grid;
+  width: 100%;
+  aspect-ratio: 4 / 5;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 1.25rem;
+  color: #f4f0e6;
+  position: relative;
+}
+
+.mark span {
+  font-family: var(--font-display);
+  font-size: clamp(2rem, 12vw, 4.5rem);
+  line-height: 1;
+}
+
+.mark-compact {
+  aspect-ratio: 1;
+}
+
+.mark-compact span {
+  font-size: 1.35rem;
+}
+
+.mark::after {
+  content: '';
+  position: absolute;
+  inset: auto -10% -20% 30%;
+  height: 55%;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+}
