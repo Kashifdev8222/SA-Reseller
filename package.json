@@ -6,7 +6,8 @@
     "packages/*"
   ],
   "devDependencies": {
-    "@electric-sql/pglite": "^0.3.14"
+    "@electric-sql/pglite": "^0.3.14",
+    "pg": "^8.23.1"
   },
   "scripts": {
     "dev:web": "npm run dev -w @sa/web",

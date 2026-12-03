@@ -298,7 +298,7 @@ Each later phase is done only when its rows above are implemented, tested, and d
 | BD-24 | Open | Multiple roles on one user. Recommendation: one role per person in v1 |
 | BD-25 | Open | How long a pending wholesale checkout holds stock. Recommendation: 30 minutes. The hold, its release, and its conversion are specified. The duration is not |
 
-Open rows are recommendations, not rules. Phase 1 has not started.
+Open rows are recommendations, not rules. Phase 1 is complete. Later phases still leave these rows unset.
 
 ## Earlier currency note withdrawn
 

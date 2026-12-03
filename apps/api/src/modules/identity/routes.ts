@@ -1,0 +1,406 @@
+import {
+  addressSchema,
+  pageQuerySchema,
+  patchMeSchema,
+  resellerProfileSchema,
+  rolePatchSchema,
+  staffInviteSchema,
+  statusPatchSchema,
+} from '@sa/contracts';
+import { Router } from 'express';
+import type { ApiEnv } from '../../lib/env.js';
+import { getServiceClient } from '../../lib/supabase.js';
+import {
+  asyncRoute,
+  requireAuth,
+  requirePermission,
+  requireRole,
+  serializeActor,
+  type Actor,
+  type AuthResolver,
+} from '../../middleware/access.js';
+import { AppError } from '../../middleware/error.js';
+
+function actorOf(res: { locals: { actor?: Actor } }) {
+  const actor = res.locals.actor;
+  if (!actor) throw new AppError(401, 'UNAUTHENTICATED', 'Sign in is required');
+  return actor;
+}
+
+function emptyToNull(value: string | null | undefined) {
+  const trimmed = value?.trim();
+  return trimmed ? trimmed : null;
+}
+
+export function identityRouter(env: ApiEnv, resolveActor?: AuthResolver) {
+  const router = Router();
+  const auth = requireAuth(env, resolveActor);
+
+  router.get(
+    '/me',
+    auth,
+    asyncRoute(async (_req, res) => {
+      res.json({ data: serializeActor(actorOf(res)) });
+    }),
+  );
+
+  router.patch(
+    '/me',
+    auth,
+    asyncRoute(async (req, res) => {
+      const actor = actorOf(res);
+      const body = patchMeSchema.parse(req.body);
+      const supabase = getServiceClient(env);
+      const update: { full_name?: string; phone?: string | null } = {};
+      if (body.fullName !== undefined) update.full_name = body.fullName;
+      if (body.phone !== undefined) update.phone = emptyToNull(body.phone);
+      const { error } = await supabase.from('profiles').update(update).eq('id', actor.profileId);
+      if (error) throw new AppError(409, 'CONFLICT', 'The profile could not be saved');
+      res.json({
+        data: serializeActor({
+          ...actor,
+          fullName: update.full_name ?? actor.fullName,
+          phone: body.phone !== undefined ? update.phone ?? null : actor.phone,
+        }),
+      });
+    }),
+  );
+
+  router.put(
+    '/me/reseller-profile',
+    auth,
+    requireRole('reseller'),
+    asyncRoute(async (req, res) => {
+      const actor = actorOf(res);
+      const body = resellerProfileSchema.parse(req.body);
+      const supabase = getServiceClient(env);
+      const row = {
+        business_name: body.businessName,
+        contact_name: body.contactName,
+        phone: emptyToNull(body.phone),
+        brand_name: emptyToNull(body.brandName),
+        branding_details: emptyToNull(body.brandingDetails),
+      };
+      if (actor.reseller) {
+        const { error } = await supabase.from('reseller_profiles').update(row).eq('id', actor.reseller.id);
+        if (error) throw new AppError(409, 'CONFLICT', 'The reseller profile could not be saved');
+        res.json({
+          data: {
+            ...actor.reseller,
+            businessName: row.business_name,
+            contactName: row.contact_name,
+            phone: row.phone,
+            brandName: row.brand_name,
+            brandingDetails: row.branding_details,
+          },
+        });
+        return;
+      }
+      const { data, error } = await supabase
+        .from('reseller_profiles')
+        .insert({ profile_id: actor.profileId, status: 'pending', ...row })
+        .select('id, status')
+        .single();
+      if (error || !data) throw new AppError(409, 'CONFLICT', 'The reseller profile could not be saved');
+      res.status(201).json({
+        data: {
+          id: data.id,
+          status: data.status,
+          businessName: row.business_name,
+          contactName: row.contact_name,
+          phone: row.phone,
+          brandName: row.brand_name,
+          brandingDetails: row.branding_details,
+        },
+      });
+    }),
+  );
+
+  router.get(
+    '/me/addresses',
+    auth,
+    asyncRoute(async (_req, res) => {
+      const actor = activeReseller(res);
+      const supabase = getServiceClient(env);
+      const { data, error } = await supabase
+        .from('reseller_addresses')
+        .select('id, label, recipient_name, phone, line1, line2, city, region, postal_code, country_code, is_default')
+        .eq('reseller_profile_id', actor.reseller.id)
+        .order('created_at');
+      if (error) throw new AppError(409, 'CONFLICT', 'Addresses could not be loaded');
+      res.json({ data: (data ?? []).map(serializeAddress) });
+    }),
+  );
+
+  router.post(
+    '/me/addresses',
+    auth,
+    asyncRoute(async (req, res) => {
+      const actor = activeReseller(res);
+      const body = addressSchema.parse(req.body);
+      const supabase = getServiceClient(env);
+      if (body.isDefault) await clearDefaultAddress(env, actor.reseller.id);
+      const { data, error } = await supabase
+        .from('reseller_addresses')
+        .insert({
+          reseller_profile_id: actor.reseller.id,
+          label: body.label,
+          recipient_name: body.recipientName,
+          phone: emptyToNull(body.phone),
+          line1: body.line1,
+          line2: emptyToNull(body.line2),
+          city: body.city,
+          region: emptyToNull(body.region),
+          postal_code: body.postalCode,
+          country_code: body.countryCode.toUpperCase(),
+          is_default: body.isDefault,
+        })
+        .select('id, label, recipient_name, phone, line1, line2, city, region, postal_code, country_code, is_default')
+        .single();
+      if (error || !data) throw new AppError(409, 'CONFLICT', 'The address could not be saved');
+      res.status(201).json({ data: serializeAddress(data) });
+    }),
+  );
+
+  router.patch(
+    '/me/addresses/:id',
+    auth,
+    asyncRoute(async (req, res) => {
+      const actor = activeReseller(res);
+      const body = addressSchema.parse(req.body);
+      const supabase = getServiceClient(env);
+      if (body.isDefault) await clearDefaultAddress(env, actor.reseller.id);
+      const { data, error } = await supabase
+        .from('reseller_addresses')
+        .update({
+          label: body.label,
+          recipient_name: body.recipientName,
+          phone: emptyToNull(body.phone),
+          line1: body.line1,
+          line2: emptyToNull(body.line2),
+          city: body.city,
+          region: emptyToNull(body.region),
+          postal_code: body.postalCode,
+          country_code: body.countryCode.toUpperCase(),
+          is_default: body.isDefault,
+        })
+        .eq('id', req.params.id)
+        .eq('reseller_profile_id', actor.reseller.id)
+        .select('id, label, recipient_name, phone, line1, line2, city, region, postal_code, country_code, is_default')
+        .maybeSingle();
+      if (error) throw new AppError(409, 'CONFLICT', 'The address could not be saved');
+      if (!data) throw new AppError(404, 'NOT_FOUND', 'Address not found');
+      res.json({ data: serializeAddress(data) });
+    }),
+  );
+
+  router.delete(
+    '/me/addresses/:id',
+    auth,
+    asyncRoute(async (req, res) => {
+      const actor = activeReseller(res);
+      const supabase = getServiceClient(env);
+      const { data, error } = await supabase
+        .from('reseller_addresses')
+        .delete()
+        .eq('id', req.params.id)
+        .eq('reseller_profile_id', actor.reseller.id)
+        .select('id')
+        .maybeSingle();
+      if (error) throw new AppError(409, 'CONFLICT', 'The address could not be removed');
+      if (!data) throw new AppError(404, 'NOT_FOUND', 'Address not found');
+      res.status(204).send();
+    }),
+  );
+
+  router.post(
+    '/admin/staff',
+    auth,
+    requirePermission('identity.staff.manage'),
+    asyncRoute(async (req, res) => {
+      const body = staffInviteSchema.parse(req.body);
+      const supabase = getServiceClient(env);
+      const { data, error } = await supabase.auth.admin.inviteUserByEmail(body.email, {
+        data: { account_type: 'staff', full_name: body.fullName },
+      });
+      if (error || !data.user) {
+        throw new AppError(409, 'CONFLICT', error?.message ?? 'The invitation could not be sent');
+      }
+      await ensureProfile(env, data.user.id, body.email, body.fullName);
+      await replaceRoles(env, data.user.id, [body.role]);
+      res.status(201).json({ data: { id: data.user.id, email: body.email, role: body.role } });
+    }),
+  );
+
+  router.patch(
+    '/admin/users/:id/roles',
+    auth,
+    requirePermission('identity.staff.manage'),
+    asyncRoute(async (req, res) => {
+      const body = rolePatchSchema.parse(req.body);
+      await replaceRoles(env, req.params.id, body.roles);
+      res.json({ data: { id: req.params.id, roles: body.roles } });
+    }),
+  );
+
+  router.patch(
+    '/admin/users/:id/status',
+    auth,
+    requirePermission('identity.staff.manage'),
+    asyncRoute(async (req, res) => {
+      const body = statusPatchSchema.parse(req.body);
+      const supabase = getServiceClient(env);
+      const { data, error } = await supabase
+        .from('profiles')
+        .update({ status: body.status })
+        .eq('id', req.params.id)
+        .select('id')
+        .maybeSingle();
+      if (error) throw new AppError(409, 'CONFLICT', 'The account status could not be saved');
+      if (!data) throw new AppError(404, 'NOT_FOUND', 'Account not found');
+      res.json({ data: { id: data.id, status: body.status } });
+    }),
+  );
+
+  router.get(
+    '/admin/resellers',
+    auth,
+    requirePermission('identity.reseller.review'),
+    asyncRoute(async (req, res) => {
+      const query = pageQuerySchema.parse(req.query);
+      const supabase = getServiceClient(env);
+      const from = (query.page - 1) * query.limit;
+      const { data, error, count } = await supabase
+        .from('reseller_profiles')
+        .select(
+          'id, status, business_name, contact_name, phone, brand_name, branding_details, profiles(email, full_name)',
+          { count: 'exact' },
+        )
+        .order('created_at', { ascending: false })
+        .range(from, from + query.limit - 1);
+      if (error) throw new AppError(409, 'CONFLICT', 'Resellers could not be loaded');
+      res.json({
+        data: (data ?? []).map((row) => {
+          const profile = asOne(row.profiles as { email: string; full_name: string } | { email: string; full_name: string }[] | null);
+          return {
+            id: row.id,
+            status: row.status,
+            businessName: row.business_name,
+            contactName: row.contact_name,
+            phone: row.phone,
+            brandName: row.brand_name,
+            brandingDetails: row.branding_details,
+            email: profile?.email ?? '',
+            fullName: profile?.full_name ?? '',
+          };
+        }),
+        page: query.page,
+        limit: query.limit,
+        total: count ?? 0,
+      });
+    }),
+  );
+
+  router.post('/admin/resellers/:id/approve', auth, requirePermission('identity.reseller.review'), review(env, 'active'));
+  router.post('/admin/resellers/:id/reject', auth, requirePermission('identity.reseller.review'), review(env, 'rejected'));
+  router.post('/admin/resellers/:id/suspend', auth, requirePermission('identity.reseller.review'), review(env, 'suspended'));
+
+  return router;
+}
+
+function review(env: ApiEnv, status: 'active' | 'rejected' | 'suspended') {
+  return asyncRoute(async (req, res) => {
+    const actor = actorOf(res);
+    const supabase = getServiceClient(env);
+    const update =
+      status === 'active'
+        ? { status, approved_at: new Date().toISOString(), approved_by: actor.profileId }
+        : { status };
+    const { data, error } = await supabase
+      .from('reseller_profiles')
+      .update(update)
+      .eq('id', req.params.id)
+      .select('id, status')
+      .maybeSingle();
+    if (error) throw new AppError(409, 'CONFLICT', 'The reseller status could not be saved');
+    if (!data) throw new AppError(404, 'NOT_FOUND', 'Reseller not found');
+    res.json({ data: { id: data.id, status: data.status } });
+  });
+}
+
+function activeReseller(res: { locals: { actor?: Actor } }) {
+  const actor = actorOf(res);
+  if (!actor.reseller || actor.reseller.status !== 'active') {
+    throw new AppError(403, 'FORBIDDEN', 'Only an active reseller can manage delivery addresses');
+  }
+  return actor as Actor & { reseller: NonNullable<Actor['reseller']> };
+}
+
+async function clearDefaultAddress(env: ApiEnv, resellerProfileId: string) {
+  const supabase = getServiceClient(env);
+  const { error } = await supabase
+    .from('reseller_addresses')
+    .update({ is_default: false })
+    .eq('reseller_profile_id', resellerProfileId)
+    .eq('is_default', true);
+  if (error) throw new AppError(409, 'CONFLICT', 'The default address could not be changed');
+}
+
+async function ensureProfile(env: ApiEnv, profileId: string, email: string, fullName: string) {
+  const supabase = getServiceClient(env);
+  const { data } = await supabase.from('profiles').select('id').eq('id', profileId).maybeSingle();
+  if (data) return;
+  const { error } = await supabase.from('profiles').insert({
+    id: profileId,
+    email,
+    full_name: fullName,
+  });
+  if (error) throw new AppError(409, 'CONFLICT', 'The staff profile could not be created');
+}
+
+async function replaceRoles(env: ApiEnv, profileId: string, roles: string[]) {
+  const supabase = getServiceClient(env);
+  const { data: roleRows, error: roleError } = await supabase.from('roles').select('id, code').in('code', roles);
+  if (roleError || !roleRows || roleRows.length !== roles.length) {
+    throw new AppError(400, 'VALIDATION_ERROR', 'One or more roles are unknown');
+  }
+  const { error: deleteError } = await supabase.from('user_roles').delete().eq('profile_id', profileId);
+  if (deleteError) throw new AppError(409, 'CONFLICT', 'The roles could not be saved');
+  const { error: insertError } = await supabase.from('user_roles').insert(
+    roleRows.map((role) => ({ profile_id: profileId, role_id: role.id })),
+  );
+  if (insertError) throw new AppError(409, 'CONFLICT', 'The roles could not be saved');
+}
+
+function serializeAddress(row: {
+  id: string;
+  label: string;
+  recipient_name: string;
+  phone: string | null;
+  line1: string;
+  line2: string | null;
+  city: string;
+  region: string | null;
+  postal_code: string;
+  country_code: string;
+  is_default: boolean;
+}) {
+  return {
+    id: row.id,
+    label: row.label,
+    recipientName: row.recipient_name,
+    phone: row.phone,
+    line1: row.line1,
+    line2: row.line2,
+    city: row.city,
+    region: row.region,
+    postalCode: row.postal_code,
+    countryCode: row.country_code,
+    isDefault: row.is_default,
+  };
+}
+
+function asOne<T>(value: T | T[] | null): T | null {
+  if (!value) return null;
+  return Array.isArray(value) ? (value[0] ?? null) : value;
+}

@@ -1,0 +1,138 @@
+import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import test from 'node:test';
+import { createApp } from './app.js';
+import type { Actor } from './middleware/access.js';
+import type { ApiEnv } from './lib/env.js';
+
+const env: ApiEnv = {
+  nodeEnv: 'test',
+  port: 0,
+  corsOrigins: ['http://localhost:5173'],
+  supabaseUrl: null,
+  supabaseServiceRoleKey: null,
+  databaseUrl: null,
+};
+
+const resellerPermissions = [
+  'catalog.read',
+  'reservation.create',
+  'reservation.read',
+  'purchase.create',
+  'purchase.read',
+  'allocation.read',
+  'fulfillment.create',
+  'fulfillment.read',
+  'pricing.quote',
+  'payment.checkout',
+  'payment.read',
+  'invoice.read',
+];
+
+function reseller(status: Actor['reseller'] extends infer T ? (T extends { status: infer S } ? S : never) : never): Actor {
+  return {
+    profileId: '11111111-1111-4111-8111-111111111111',
+    email: 'reseller@example.com',
+    fullName: 'Ada Reseller',
+    phone: null,
+    profileStatus: 'active',
+    roles: ['reseller'],
+    permissions: resellerPermissions,
+    reseller: {
+      id: '22222222-2222-4222-8222-222222222222',
+      status,
+      businessName: 'Ada Goods',
+      contactName: 'Ada Reseller',
+      phone: null,
+      brandName: null,
+      brandingDetails: null,
+    },
+  };
+}
+
+const staff: Actor = {
+  profileId: '33333333-3333-4333-8333-333333333333',
+  email: 'warehouse@example.com',
+  fullName: 'Warehouse',
+  phone: null,
+  profileStatus: 'active',
+  roles: ['warehouse_staff'],
+  permissions: ['warehouse.access', 'catalog.read', 'inventory.read', 'inventory.write'],
+  reseller: null,
+};
+
+const actors = new Map<string, Actor>([
+  ['pending', reseller('pending')],
+  ['active', reseller('active')],
+  ['staff', staff],
+]);
+
+const app = createApp(env, {
+  resolveActor: async (token) => actors.get(token) ?? null,
+});
+
+async function withServer(run: (base: string) => Promise<void>) {
+  const server = createServer(app);
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const { port } = server.address() as AddressInfo;
+  try {
+    await run(`http://127.0.0.1:${port}`);
+  } finally {
+    await new Promise<void>((resolve, reject) => server.close((error) => (error ? reject(error) : resolve())));
+  }
+}
+
+async function post(base: string, path: string, token?: string) {
+  return fetch(`${base}/api/v1${path}`, {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      ...(token ? { authorization: `Bearer ${token}` } : {}),
+    },
+    body: '{}',
+  });
+}
+
+test('a pending reseller cannot reserve stock', async () => {
+  await withServer(async (base) => {
+    const response = await post(base, '/reservations', 'pending');
+    const body = await response.json();
+    assert.equal(response.status, 403);
+    assert.equal(body.error.code, 'FORBIDDEN');
+  });
+});
+
+test('an active reseller passes the trading check and finds reservations not open yet', async () => {
+  await withServer(async (base) => {
+    const response = await post(base, '/reservations', 'active');
+    const body = await response.json();
+    assert.equal(response.status, 409);
+    assert.equal(body.error.code, 'CONFLICT');
+  });
+});
+
+test('a reseller token is rejected by the staff invitation route', async () => {
+  await withServer(async (base) => {
+    const response = await post(base, '/admin/staff', 'active');
+    const body = await response.json();
+    assert.equal(response.status, 403);
+    assert.equal(body.error.code, 'FORBIDDEN');
+  });
+});
+
+test('a warehouse token is rejected by the staff invitation route', async () => {
+  await withServer(async (base) => {
+    const response = await post(base, '/admin/staff', 'staff');
+    assert.equal(response.status, 403);
+  });
+});
+
+test('a missing token is unauthenticated', async () => {
+  await withServer(async (base) => {
+    const response = await post(base, '/reservations');
+    const body = await response.json();
+    assert.equal(response.status, 401);
+    assert.equal(body.error.code, 'UNAUTHENTICATED');
+  });
+});

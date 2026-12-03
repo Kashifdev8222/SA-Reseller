@@ -1,6 +1,10 @@
+import { useQuery } from '@tanstack/react-query';
 import { Menu, X } from 'lucide-react';
 import { useState } from 'react';
-import { Link, NavLink, Outlet } from 'react-router-dom';
+import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { fetchMe } from '../lib/api';
+import { useSession } from '../lib/session';
+import { getBrowserSupabase } from '../lib/supabase';
 
 const links = [
   { to: '/catalog', label: 'Catalog' },
@@ -9,6 +13,17 @@ const links = [
 
 export function SiteShell() {
   const [open, setOpen] = useState(false);
+  const navigate = useNavigate();
+  const { session } = useSession();
+  const me = useQuery({ queryKey: ['me'], queryFn: fetchMe, enabled: Boolean(session) });
+  const permissions = me.data?.data.permissions ?? [];
+  const roles = me.data?.data.roles ?? [];
+
+  async function signOut() {
+    await getBrowserSupabase()?.auth.signOut();
+    setOpen(false);
+    navigate('/');
+  }
 
   return (
     <div className="min-h-screen bg-paper text-ink">
@@ -29,12 +44,13 @@ export function SiteShell() {
                 {link.label}
               </NavLink>
             ))}
-            <Link to="/sign-in" className="text-paper/75 hover:text-white">
-              Sign in
-            </Link>
-            <Link to="/register" className="rounded-full bg-clay px-4 py-2 text-sm font-medium text-white">
-              Become a reseller
-            </Link>
+            <AccountLinks
+              signedIn={Boolean(session)}
+              roles={roles}
+              permissions={permissions}
+              onSignOut={signOut}
+              className="hidden items-center gap-6 md:flex"
+            />
           </nav>
           <button
             type="button"
@@ -52,12 +68,13 @@ export function SiteShell() {
                 {link.label}
               </Link>
             ))}
-            <Link to="/sign-in" onClick={() => setOpen(false)}>
-              Sign in
-            </Link>
-            <Link to="/register" onClick={() => setOpen(false)}>
-              Become a reseller
-            </Link>
+            <AccountLinks
+              signedIn={Boolean(session)}
+              roles={roles}
+              permissions={permissions}
+              onSignOut={signOut}
+              onNavigate={() => setOpen(false)}
+            />
           </nav>
         ) : null}
       </header>
@@ -70,6 +87,58 @@ export function SiteShell() {
           <p>Your customers buy from you. They do not sign up here.</p>
         </div>
       </footer>
+    </div>
+  );
+}
+
+function AccountLinks({
+  signedIn,
+  roles,
+  permissions,
+  onSignOut,
+  onNavigate,
+  className,
+}: {
+  signedIn: boolean;
+  roles: string[];
+  permissions: string[];
+  onSignOut: () => void;
+  onNavigate?: () => void;
+  className?: string;
+}) {
+  if (!signedIn) {
+    return (
+      <div className={className}>
+        <Link to="/sign-in" className="text-paper/75 hover:text-white" onClick={onNavigate}>
+          Sign in
+        </Link>
+        <Link to="/register" className="rounded-full bg-clay px-4 py-2 text-sm font-medium text-white" onClick={onNavigate}>
+          Become a reseller
+        </Link>
+      </div>
+    );
+  }
+
+  return (
+    <div className={className ?? 'flex flex-col gap-3'}>
+      {roles.includes('reseller') ? (
+        <Link to="/app" onClick={onNavigate}>
+          Reseller desk
+        </Link>
+      ) : null}
+      {permissions.includes('admin.access') ? (
+        <Link to="/admin" onClick={onNavigate}>
+          Admin
+        </Link>
+      ) : null}
+      {permissions.includes('warehouse.access') ? (
+        <Link to="/warehouse" onClick={onNavigate}>
+          Warehouse
+        </Link>
+      ) : null}
+      <button type="button" className="text-left" onClick={onSignOut}>
+        Sign out
+      </button>
     </div>
   );
 }

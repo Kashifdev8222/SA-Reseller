@@ -2,7 +2,7 @@
 
 Last updated: 3 December 2026. Phase 1 foundation is in the repository.
 
-Current phase: **Phase 1 — Project foundation, ready to host.** Phase 2 has not started. Supabase credentials are wired locally. The hosted schema is not applied until a database connection string is available. Render deploy steps are in `docs/DEVELOPMENT.md` and `render.yaml`.
+Current phase: **Phase 2 — Authentication and roles, built locally.** The live site stays on the Phase 1 deploy until this code is pushed. Sign-in, reseller registration, staff invitation, and permission checks are in the API and the site. A pending reseller can edit a profile and cannot reserve, purchase, or request fulfillment. BD-02 stays open: new accounts are stored as pending, and Supabase handles email confirmation when that project setting is on. VAT registration, price-entry mode, checkout-hold length, delivery prices, and the payment provider remain unset.
 
 ## Business model on record
 
@@ -14,7 +14,7 @@ SA Reseller supplies the catalog, warehouse, packing, and delivery. A reseller r
 | --- | --- | --- |
 | 0 | Discovery and architecture | Complete |
 | 1 | Project foundation | Built. Hosted Supabase is not connected yet |
-| 2 | Authentication and roles | Not started |
+| 2 | Authentication and roles | Built locally. Not on the live site until the next push |
 | 3 | Public website and catalog | Not started |
 | 4 | Admin product and warehouse | Not started |
 | 5 | Reseller dashboard, reservations, purchases | Not started |

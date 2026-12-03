@@ -25,7 +25,7 @@ Do not invent a VAT rate, VAT registration, a price-entry mode, a checkout-hold 
 | --- | --- | --- |
 | 0 | These documents | You have approved them and the BD list |
 | 1 | npm workspaces, Vite React app, Express app, shared Zod package, env examples, Supabase clients, base layout, migrations for the approved schema, RLS with no public table grants | Both apps boot locally. Migrations apply. Service-role key is server-only. Health route responds |
-| 2 | Supabase email auth, profile trigger, reseller profile, staff invitation, permission middleware | Pending reseller is blocked from stock actions. Staff route rejects a reseller token. Tests cover both |
+| 2 | Supabase email auth, profile trigger, reseller profile, staff invitation, permission middleware | Built. Pending reseller is blocked from stock actions. Staff route rejects a reseller token. Tests cover both |
 | 3 | Public pages and catalog read API, search and filters | Guest and reseller views match BD-01. Pages work at phone and desktop width |
 | 4 | Admin catalog, warehouses, receipts, adjustments, ledger | Two concurrent holds cannot oversell. Ledger row written for each change |
 | 5 | Reseller profile, catalog actions, reservations, purchases, checkout holds | A reservation expires at 72 hours and releases quantity that is still reserved. Checkout holds stock until payment, failure, cancellation, or hold expiry. Allocation happens only after verified full payment of an active hold |

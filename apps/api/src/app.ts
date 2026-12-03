@@ -4,12 +4,19 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { ApiEnv } from './lib/env.js';
+import type { AuthResolver } from './middleware/access.js';
 import { errorMiddleware } from './middleware/error.js';
 import { healthRouter } from './modules/health/routes.js';
+import { identityRouter } from './modules/identity/routes.js';
+import { tradingRouter } from './modules/trading/routes.js';
+
+export type AppOptions = {
+  resolveActor?: AuthResolver;
+};
 
 const webDist = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../web/dist');
 
-export function createApp(env: ApiEnv) {
+export function createApp(env: ApiEnv, options: AppOptions = {}) {
   const app = express();
   app.disable('x-powered-by');
   app.use(
@@ -20,6 +27,8 @@ export function createApp(env: ApiEnv) {
   );
   app.use(express.json());
   app.use('/api/v1', healthRouter(env));
+  app.use('/api/v1', identityRouter(env, options.resolveActor));
+  app.use('/api/v1', tradingRouter(env, options.resolveActor));
   app.use(errorMiddleware);
 
   if (existsSync(webDist)) {
