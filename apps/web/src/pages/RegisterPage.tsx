@@ -2,6 +2,7 @@ import { registerFormSchema, type RegisterFormInput } from '@sa/contracts';
 import { useState, type ReactNode } from 'react';
 import { useForm } from 'react-hook-form';
 import { Link, useNavigate } from 'react-router-dom';
+import { PasswordField } from '../components/PasswordField';
 import { zodFormResolver } from '../lib/form';
 import { getBrowserSupabase } from '../lib/supabase';
 
@@ -61,9 +62,12 @@ export function RegisterPage() {
         <Field label="Email" error={form.formState.errors.email?.message}>
           <input type="email" className="field" autoComplete="email" {...form.register('email')} />
         </Field>
-        <Field label="Password" error={form.formState.errors.password?.message}>
-          <input type="password" className="field" autoComplete="new-password" {...form.register('password')} />
-        </Field>
+        <PasswordField
+          label="Password"
+          autoComplete="new-password"
+          error={form.formState.errors.password?.message}
+          registration={form.register('password')}
+        />
         {formError ? <p className="text-sm text-clay">{formError}</p> : null}
         {confirmEmail ? (
           <p className="text-sm text-pine">

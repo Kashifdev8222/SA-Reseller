@@ -2,6 +2,7 @@ import { signInFormSchema, type SignInFormInput } from '@sa/contracts';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Link, useNavigate } from 'react-router-dom';
+import { PasswordField } from '../components/PasswordField';
 import { zodFormResolver } from '../lib/form';
 import { getBrowserSupabase } from '../lib/supabase';
 import { useSession } from '../lib/session';
@@ -24,7 +25,11 @@ export function SignInPage() {
     }
     const { error } = await supabase.auth.signInWithPassword(values);
     if (error) {
-      setFormError(error.message);
+      setFormError(
+        error.message === 'Invalid API key'
+          ? 'The site key is invalid. The password was not the problem.'
+          : error.message,
+      );
       return;
     }
     navigate('/app');
@@ -49,18 +54,12 @@ export function SignInPage() {
             <span className="mt-1 block text-clay">{form.formState.errors.email.message}</span>
           ) : null}
         </label>
-        <label className="block text-sm">
-          Password
-          <input
-            type="password"
-            autoComplete="current-password"
-            className="field mt-1"
-            {...form.register('password')}
-          />
-          {form.formState.errors.password ? (
-            <span className="mt-1 block text-clay">{form.formState.errors.password.message}</span>
-          ) : null}
-        </label>
+        <PasswordField
+          label="Password"
+          autoComplete="current-password"
+          error={form.formState.errors.password?.message}
+          registration={form.register('password')}
+        />
         {formError ? <p className="text-sm text-clay">{formError}</p> : null}
         {!configured ? <p className="text-sm text-clay">The Supabase anon key is missing.</p> : null}
         <button type="submit" className="rounded-full bg-pine px-5 py-3 text-paper" disabled={form.formState.isSubmitting}>
