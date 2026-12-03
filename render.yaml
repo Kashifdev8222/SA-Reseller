@@ -1,0 +1,25 @@
+# One Render web service. The API serves the built site and /api/v1.
+# Set the secret values in the Render dashboard. Do not commit them.
+services:
+  - type: web
+    name: sa-reseller
+    runtime: node
+    plan: free
+    buildCommand: npm install --include=dev && npm run build -w @sa/web
+    startCommand: npm run start -w @sa/api
+    healthCheckPath: /api/v1/health
+    envVars:
+      - key: NODE_VERSION
+        value: 22.13.0
+      - key: NODE_ENV
+        value: production
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: VITE_SUPABASE_URL
+        sync: false
+      - key: VITE_SUPABASE_ANON_KEY
+        sync: false
+      - key: CORS_ORIGINS
+        sync: false

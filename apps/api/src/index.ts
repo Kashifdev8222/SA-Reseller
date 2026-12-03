@@ -1,0 +1,16 @@
+import { config } from 'dotenv';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { createApp } from './app.js';
+import { loadEnv } from './lib/env.js';
+
+const packageDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+config({ path: path.resolve(packageDir, '../../.env') });
+config({ path: path.join(packageDir, '.env'), override: true });
+
+const env = loadEnv();
+const app = createApp(env);
+
+app.listen(env.port, () => {
+  console.log(`SA Reseller API listening on ${env.port}`);
+});

@@ -1,0 +1,15 @@
+node_modules/
+dist/
+reference-sites/
+dropshipping-platform/
+.env
+.env.local
+.env.*.local
+*.log
+.DS_Store
+coverage/
+.vite/
+apps/web/dist/
+apps/api/dist/
+packages/contracts/dist/
+supabase/.temp/

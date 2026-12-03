@@ -1,0 +1,17 @@
+{
+  "name": "sa-reseller",
+  "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.3.14"
+  },
+  "scripts": {
+    "dev:web": "npm run dev -w @sa/web",
+    "dev:api": "npm run dev -w @sa/api",
+    "typecheck": "npm run typecheck -w @sa/contracts && npm run typecheck -w @sa/api && npm run typecheck -w @sa/web",
+    "verify:schema": "node scripts/verify-migration.mjs"
+  }
+}
