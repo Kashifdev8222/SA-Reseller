@@ -2,6 +2,7 @@ import { resellerProfileSchema, type ResellerProfileInput } from '@sa/contracts'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { useForm } from 'react-hook-form';
+import { Link } from 'react-router-dom';
 import { ApiError, apiFetch, fetchMe } from '../lib/api';
 import { zodFormResolver } from '../lib/form';
 
@@ -51,6 +52,21 @@ export function ResellerDeskPage() {
       <section className="mx-auto max-w-3xl px-4 py-16">
         <h1 className="text-4xl text-pine-deep">Account unavailable</h1>
         <p className="mt-4 text-ink/75">{me.error instanceof ApiError ? me.error.message : 'Sign in again.'}</p>
+      </section>
+    );
+  }
+
+  if (!profile && me.data?.data.permissions.includes('admin.access')) {
+    return (
+      <section className="mx-auto max-w-3xl px-4 py-16">
+        <p className="text-sm tracking-[0.16em] text-pine uppercase">Signed in</p>
+        <h1 className="mt-2 text-4xl text-pine-deep">Admin account</h1>
+        <p className="mt-4 leading-relaxed text-ink/75">
+          This account manages resellers and staff. Open Admin to approve applications and send invitations.
+        </p>
+        <Link to="/admin" className="mt-6 inline-block rounded-full bg-pine px-5 py-3 text-paper">
+          Open admin
+        </Link>
       </section>
     );
   }

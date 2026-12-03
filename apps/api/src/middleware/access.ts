@@ -64,17 +64,28 @@ export async function resolveActorFromSupabase(env: ApiEnv, token: string): Prom
 
   const { data: profile, error: profileError } = await supabase
     .from('profiles')
-    .select(
-      'id, email, full_name, phone, status, user_roles(roles(code, role_permissions(permissions(code)))), reseller_profiles(id, status, business_name, contact_name, phone, brand_name, branding_details)',
-    )
+    .select('id, email, full_name, phone, status')
     .eq('id', data.user.id)
     .maybeSingle();
 
   if (profileError || !profile) return null;
 
+  const { data: roleRows, error: roleError } = await supabase
+    .from('user_roles')
+    .select('roles(code, role_permissions(permissions(code)))')
+    .eq('profile_id', data.user.id);
+  if (roleError) return null;
+
+  const { data: resellerRow, error: resellerError } = await supabase
+    .from('reseller_profiles')
+    .select('id, status, business_name, contact_name, phone, brand_name, branding_details')
+    .eq('profile_id', data.user.id)
+    .maybeSingle();
+  if (resellerError) return null;
+
   const roles = new Set<string>();
   const permissions = new Set<string>();
-  for (const entry of asArray(profile.user_roles as UserRoleRow[] | null)) {
+  for (const entry of asArray(roleRows as UserRoleRow[] | null)) {
     for (const role of asArray(entry.roles)) {
       roles.add(role.code);
       for (const binding of role.role_permissions ?? []) {
@@ -84,8 +95,6 @@ export async function resolveActorFromSupabase(env: ApiEnv, token: string): Prom
       }
     }
   }
-
-  const resellerRow = asArray(profile.reseller_profiles as ResellerRow[] | null)[0] ?? null;
 
   return {
     profileId: profile.id,
