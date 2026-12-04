@@ -3,8 +3,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { Link } from 'react-router-dom';
+import { Boxes, Package, Truck } from 'lucide-react';
 import { resellerDeskLinks } from '../components/DeskNav';
-import { DeskFrame, StatCard } from '../components/DeskFrame';
+import { DeskFrame, DeskWelcome, StatCard, deskGreeting } from '../components/DeskFrame';
 import { ApiError, apiFetch, fetchMe } from '../lib/api';
 import { zodFormResolver } from '../lib/form';
 
@@ -104,33 +105,37 @@ export function ResellerDeskPage() {
 
   const figures = overview.data?.data;
 
+  const who = profile?.contactName || profile?.businessName || 'Vendor';
+
   return (
-    <DeskFrame kicker="Vendor" title={profile?.businessName || 'Your orders'} links={resellerDeskLinks}>
-      <p className="mt-3 max-w-2xl text-ink/70">
-        {tradingClosed
-          ? `This account is ${status}. You can update the business details. Reserving, paying, and sending stay closed until an owner approves the account.`
-          : 'Choose products, reserve them for 72 hours or pay the wholesale price, then send the parcel to your customer. RA Reseller packs and delivers. Packing has no separate charge.'}
-      </p>
+    <DeskFrame links={resellerDeskLinks} plain>
+      <DeskWelcome
+        greeting={deskGreeting()}
+        title={profile?.businessName || 'Your orders'}
+        detail={
+          tradingClosed
+            ? `You are signed in as a vendor, ${who}. This account is ${status}. Reserving, paying, and sending stay closed until an owner approves it. The owner desk is a separate login.`
+            : 'Choose products, reserve them for 72 hours or pay the wholesale price, then send the parcel to your customer. RA Reseller packs and delivers. Packing has no separate charge.'
+        }
+        action={
+          tradingClosed ? (
+            <span className="rounded-full bg-amber-50 px-3 py-1.5 text-sm font-semibold text-amber-800 capitalize">{status}</span>
+          ) : (
+            <Link to="/catalog" className="btn px-4 py-2.5 text-sm">Choose products</Link>
+          )
+        }
+      />
       {tradingClosed ? null : (
-        <div className="mt-6 grid gap-3 sm:grid-cols-3">
-          <Link to="/catalog" className="rounded-2xl bg-ink p-5 text-white">
-            <p className="text-sm text-white/60">Catalog</p>
-            <p className="mt-2 text-xl font-bold">Choose products</p>
-          </Link>
-          <Link to="/app/orders" className="rounded-2xl border border-line bg-white p-5">
-            <p className="text-sm text-ink/50">Stock</p>
-            <p className="mt-2 text-xl font-bold">Reserve or pay</p>
-          </Link>
-          <Link to="/app/fulfillment" className="rounded-2xl border border-line bg-white p-5">
-            <p className="text-sm text-ink/50">Delivery</p>
-            <p className="mt-2 text-xl font-bold">Send to a customer</p>
-          </Link>
+        <div className="mt-4 flex flex-wrap gap-2">
+          <Link to="/app/orders" className="btn btn-ghost px-4 py-2 text-sm">Reserve or pay</Link>
+          <Link to="/app/fulfillment" className="btn btn-ghost px-4 py-2 text-sm">Send to a customer</Link>
+          <Link to="/app/statement" className="btn btn-ghost px-4 py-2 text-sm">Statement</Link>
         </div>
       )}
-      <div className="mt-6 grid gap-3 sm:grid-cols-3">
-        <StatCard label="Paid stock" value={figures ? String(figures.openAllocations) : '—'} hint="Ready to send after payment" />
-        <StatCard label="Open sends" value={figures ? String(figures.openFulfillments) : '—'} hint="Parcels not yet finished" />
-        <StatCard label="Amount due" value={figures ? formatPence(figures.amountDueMinor) : '—'} hint="What you owe RA Reseller" />
+      <div className="mt-4 grid gap-3 sm:grid-cols-3">
+        <StatCard label="Paid stock" value={figures ? String(figures.openAllocations) : '—'} hint="Ready to send after payment" icon={<Boxes size={16} />} />
+        <StatCard label="Open sends" value={figures ? String(figures.openFulfillments) : '—'} hint="Parcels not yet finished" icon={<Truck size={16} />} />
+        <StatCard label="Amount due" value={figures ? formatPence(figures.amountDueMinor) : '—'} hint="What you owe RA Reseller" icon={<Package size={16} />} />
       </div>
       <div className="mt-6 grid gap-3 lg:grid-cols-3">
         <Recent title="Reservations" empty="No reservations yet." rows={(reservations.data?.data ?? []).slice(0, 5).map((row) => ({
@@ -188,8 +193,8 @@ export function ResellerDeskPage() {
 
 function Recent({ title, empty, rows }: { title: string; empty: string; rows: { id: string; title: string; meta: string }[] }) {
   return (
-    <section className="rounded-2xl border border-line bg-white">
-      <h2 className="border-b border-line px-4 py-3 text-lg">{title}</h2>
+    <section className="overflow-hidden rounded-2xl border border-line bg-white">
+      <h2 className="bg-pine px-4 py-3 text-sm font-semibold text-white">{title}</h2>
       <div className="divide-y divide-line">
         {rows.map((row) => (
           <div key={row.id} className="px-4 py-3">

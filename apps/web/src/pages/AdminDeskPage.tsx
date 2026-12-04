@@ -1,11 +1,12 @@
 import { formatPence, staffInviteSchema } from '@sa/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Boxes, Clock3, Package, PoundSterling, Truck, Users } from 'lucide-react';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Link } from 'react-router-dom';
 import type { z } from 'zod';
 import { adminDeskLinks } from '../components/DeskNav';
-import { DeskFrame, StatCard } from '../components/DeskFrame';
+import { DeskFrame, DeskWelcome, StatCard, deskGreeting } from '../components/DeskFrame';
 import { ApiError, apiFetch, fetchMe } from '../lib/api';
 import { zodFormResolver } from '../lib/form';
 
@@ -67,42 +68,35 @@ export function AdminDeskPage() {
     : 0;
   const pending = (resellers.data?.data ?? []).filter((row) => row.status === 'pending').length;
 
+  const name = me.data?.data.fullName || 'Owner';
+
   return (
-    <DeskFrame kicker="Owner" title="Inventory and overview" links={adminDeskLinks}>
-      <p className="mt-3 max-w-2xl text-ink/70">
-        List products, approve vendors, and set the delivery price. Packing is done in the warehouse and has no separate charge.
-      </p>
-      <div className="mt-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <Link to="/admin/catalog" className="rounded-2xl bg-ink p-5 text-white">
-          <p className="text-sm text-white/60">Catalog</p>
-          <p className="mt-2 text-xl font-bold">Add a product</p>
-          <p className="mt-2 text-sm text-white/70">Name, price, and photo. Then receive the stock.</p>
-        </Link>
-        <Link to="/admin/stock" className="rounded-2xl border border-line bg-white p-5">
-          <p className="text-sm text-ink/50">Warehouse</p>
-          <p className="mt-2 text-xl font-bold">Record stock</p>
-          <p className="mt-2 text-sm text-ink/60">A product cannot be reserved until units are received.</p>
-        </Link>
-        <Link to="/admin/delivery" className="rounded-2xl border border-line bg-white p-5">
-          <p className="text-sm text-ink/50">Delivery</p>
-          <p className="mt-2 text-xl font-bold">Set the price</p>
-          <p className="mt-2 text-sm text-ink/60">A missing price is not free and blocks a send.</p>
-        </Link>
-        <Link to="/warehouse/queue" className="rounded-2xl border border-line bg-white p-5">
-          <p className="text-sm text-ink/50">Dispatch</p>
-          <p className="mt-2 text-xl font-bold">Send parcels</p>
-          <p className="mt-2 text-sm text-ink/60">Move each order one step at a time.</p>
-        </Link>
+    <DeskFrame links={adminDeskLinks} plain>
+      <DeskWelcome
+        greeting={deskGreeting()}
+        title={`Inventory and overview`}
+        detail={`${name}, this desk lists the warehouse stock, the vendors waiting for approval, and the parcels in progress. Packing is warehouse work and has no separate charge.`}
+        action={
+          <Link to="/admin/catalog" className="btn px-4 py-2.5 text-sm">
+            Add a product
+          </Link>
+        }
+      />
+      <div className="mt-4 flex flex-wrap gap-2">
+        <Link to="/admin/stock" className="btn btn-ghost px-4 py-2 text-sm">Record stock</Link>
+        <Link to="/admin/delivery" className="btn btn-ghost px-4 py-2 text-sm">Set delivery price</Link>
+        <Link to="/warehouse/queue" className="btn btn-ghost px-4 py-2 text-sm">Open dispatch</Link>
+        <Link to="/admin/reports" className="btn btn-ghost px-4 py-2 text-sm">View reports</Link>
       </div>
-      <div className="mt-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Stock on hand" value={stats ? String(stats.stockOnHand) : '—'} hint="Units in the warehouse" />
-        <StatCard label="Open reservations" value={stats ? String(stats.openReservations) : '—'} hint="Held for 72 hours" />
-        <StatCard label="Awaiting payment" value={stats ? String(stats.purchasesAwaitingPayment) : '—'} hint="Not allocated until Stripe pays" />
-        <StatCard label="Recorded revenue" value={stats ? formatPence(stats.recordedRevenueMinor) : '—'} hint="Wholesale paid to RA Reseller" />
+      <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <StatCard label="Stock on hand" value={stats ? String(stats.stockOnHand) : '—'} hint="Units in the warehouse" icon={<Boxes size={16} />} />
+        <StatCard label="Open reservations" value={stats ? String(stats.openReservations) : '—'} hint="Held for 72 hours" icon={<Clock3 size={16} />} />
+        <StatCard label="Awaiting payment" value={stats ? String(stats.purchasesAwaitingPayment) : '—'} hint="Not allocated until Stripe pays" icon={<Package size={16} />} />
+        <StatCard label="Recorded revenue" value={stats ? formatPence(stats.recordedRevenueMinor) : '—'} hint="Wholesale paid to RA Reseller" icon={<PoundSterling size={16} />} />
       </div>
       <div className="mt-3 grid gap-3 sm:grid-cols-2">
-        <StatCard label="Confirmed purchases" value={stats ? String(stats.purchasesConfirmed) : '—'} hint="Paid and allocated" />
-        <StatCard label="Sends in progress" value={stats ? String(queueCount) : '—'} hint={pending ? `${pending} vendor application${pending === 1 ? '' : 's'} waiting` : 'Vendor applications are up to date'} />
+        <StatCard label="Confirmed purchases" value={stats ? String(stats.purchasesConfirmed) : '—'} hint="Paid and allocated" icon={<Truck size={16} />} />
+        <StatCard label="Vendor applications" value={resellers.data ? String(pending) : '—'} hint={stats ? `${queueCount} sends on the books` : 'Waiting for the overview'} icon={<Users size={16} />} />
       </div>
       {overview.isError ? (
         <p className="mt-4 text-sm text-clay">{overview.error instanceof ApiError ? overview.error.message : 'The figures could not be loaded.'}</p>
@@ -126,18 +120,21 @@ export function AdminDeskPage() {
       ) : null}
 
       {canReview ? (
-        <div className="mt-8 overflow-x-auto rounded-3xl border border-line bg-white">
-          <div className="border-b border-line px-4 py-4">
-            <h2 className="text-2xl">Vendor accounts</h2>
-            <p className="mt-1 text-sm text-ink/60">Approve an account before that vendor can reserve, pay, or send.</p>
+        <div className="mt-6 overflow-x-auto rounded-2xl border border-line bg-white">
+          <div className="flex items-center justify-between border-b border-line px-4 py-4">
+            <div>
+              <h2 className="text-lg">Vendor accounts</h2>
+              <p className="mt-1 text-sm text-ink/60">Approve an account before that vendor can reserve, pay, or send.</p>
+            </div>
+            <span className="rounded-full bg-[#e8f0fe] px-3 py-1 text-xs font-semibold text-pine">{pending} pending</span>
           </div>
           <table className="w-full text-left text-sm">
             <thead>
-              <tr className="border-b border-line text-ink/55">
-                <th className="px-4 py-2 font-medium">Business</th>
-                <th className="px-4 py-2 font-medium">Contact</th>
-                <th className="px-4 py-2 font-medium">Status</th>
-                <th className="px-4 py-2 font-medium"> </th>
+              <tr className="bg-pine text-white">
+                <th className="px-4 py-3 font-semibold">Business</th>
+                <th className="px-4 py-3 font-semibold">Contact</th>
+                <th className="px-4 py-3 font-semibold">Status</th>
+                <th className="px-4 py-3 font-semibold text-right">Action</th>
               </tr>
             </thead>
             <tbody>
@@ -149,13 +146,17 @@ export function AdminDeskPage() {
                 </tr>
               ) : null}
               {(resellers.data?.data ?? []).map((row) => (
-                <tr key={row.id} className="border-b border-line last:border-0">
+                <tr key={row.id} className="border-b border-line last:border-0 odd:bg-white even:bg-[#f8fafc]">
                   <td className="px-4 py-3">
                     <div className="font-medium">{row.businessName}</div>
                     <div className="text-ink/60">{row.email}</div>
                   </td>
                   <td className="px-4 py-3">{row.contactName}</td>
-                  <td className="px-4 py-3 capitalize">{row.status}</td>
+                  <td className="px-4 py-3">
+                    <span className={`rounded-full px-2.5 py-1 text-xs font-semibold capitalize ${row.status === 'active' ? 'bg-emerald-50 text-ok' : row.status === 'pending' ? 'bg-amber-50 text-amber-700' : 'bg-mist text-ink/60'}`}>
+                      {row.status}
+                    </span>
+                  </td>
                   <td className="space-x-2 px-4 py-3 text-right">
                     <button type="button" className="btn px-3 py-1 text-sm" onClick={() => review.mutate({ id: row.id, action: 'approve' })}>
                       Approve

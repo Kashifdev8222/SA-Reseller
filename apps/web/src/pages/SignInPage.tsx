@@ -5,6 +5,8 @@ import { Link, useNavigate } from 'react-router-dom';
 import { AuthPanel } from '../components/AuthPanel';
 import { PasswordField } from '../components/PasswordField';
 import { zodFormResolver } from '../lib/form';
+import { fetchMe } from '../lib/api';
+import { homeFor } from '../lib/desk';
 import { getBrowserSupabase } from '../lib/supabase';
 import { useSession } from '../lib/session';
 
@@ -33,7 +35,12 @@ export function SignInPage() {
       );
       return;
     }
-    navigate('/app');
+    try {
+      const me = await fetchMe();
+      navigate(homeFor(me.data));
+    } catch {
+      navigate('/app');
+    }
   }
 
   return (

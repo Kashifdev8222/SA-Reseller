@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
-import { DeskFrame, StatCard } from '../components/DeskFrame';
+import { DeskFrame, DeskWelcome, StatCard, deskGreeting } from '../components/DeskFrame';
+import { ClipboardList, Package, Truck } from 'lucide-react';
 import { ApiError, apiFetch, fetchMe } from '../lib/api';
 
 type RequestRow = {
@@ -42,37 +43,55 @@ export function WarehouseDeskPage() {
   const counts = overview.data?.data.fulfillmentByStatus ?? {};
   const rows = requests.data?.data ?? [];
   const lanes = [
-    { title: 'Picking', hint: 'Confirm the order and pick the units', match: picking },
-    { title: 'Packing', hint: 'Pack the parcel. This is not a charge.', match: packing },
-    { title: 'Dispatch', hint: 'Hand the parcel to UK tracked', match: dispatch },
+    { step: '1', title: 'Picking', hint: 'Confirm the order and pick the units', match: picking, icon: <ClipboardList size={16} />, tone: 'bg-pine' },
+    { step: '2', title: 'Packing', hint: 'Pack the parcel. This is not a charge.', match: packing, icon: <Package size={16} />, tone: 'bg-amber-500' },
+    { step: '3', title: 'Dispatch', hint: 'Hand the parcel to UK tracked', match: dispatch, icon: <Truck size={16} />, tone: 'bg-ok' },
   ];
+  const laneCounts = lanes.map((lane) => ({
+    ...lane,
+    count: [...lane.match].reduce((sum, status) => sum + (counts[status] ?? 0), 0),
+  }));
+  const busiest = Math.max(1, ...laneCounts.map((lane) => lane.count));
 
   return (
-    <DeskFrame kicker="Warehouse" title="Picking, packing and dispatch">
-      <p className="mt-3 max-w-2xl text-sm leading-relaxed text-ink/65">
-        This desk shows the parcels assigned to your warehouse. Move each one one step at a time. Dispatch takes the stock out. A return does not put it back.
-      </p>
-      <div className="mt-6 grid gap-3 sm:grid-cols-3">
-        {lanes.map((lane) => {
-          const count = [...lane.match].reduce((sum, status) => sum + (counts[status] ?? 0), 0);
-          return <StatCard key={lane.title} label={lane.title} value={overview.data ? String(count) : '—'} hint={lane.hint} />;
-        })}
+    <DeskFrame plain>
+      <DeskWelcome
+        greeting={deskGreeting()}
+        title="Picking, packing and dispatch"
+        detail="Move each parcel one step at a time. Dispatch takes the stock out. A return does not put it back. Packing has no separate charge."
+        action={
+          <Link to="/warehouse/queue" className="btn px-4 py-2.5 text-sm">
+            Open the queue
+          </Link>
+        }
+      />
+      <div className="mt-4 grid gap-3 sm:grid-cols-3">
+        {laneCounts.map((lane) => (
+          <StatCard key={lane.title} label={lane.title} value={overview.data ? String(lane.count) : '—'} hint={lane.hint} icon={lane.icon} />
+        ))}
       </div>
       {overview.isError ? (
         <p className="mt-4 text-sm text-clay">{overview.error instanceof ApiError ? overview.error.message : 'The queue figures could not be loaded.'}</p>
       ) : null}
-      <div className="mt-6 grid gap-4 lg:grid-cols-3">
-        {lanes.map((lane) => {
+      <div className="mt-4 grid gap-4 lg:grid-cols-3">
+        {laneCounts.map((lane) => {
           const items = rows.filter((row) => lane.match.has(row.status)).slice(0, 5);
           return (
-            <section key={lane.title} className="rounded-2xl border border-line bg-white">
-              <div className="flex items-center justify-between border-b border-line px-4 py-3">
-                <h2 className="text-lg">{lane.title}</h2>
-                <Link to="/warehouse/queue" className="text-sm font-semibold text-pine">
+            <section key={lane.title} className="overflow-hidden rounded-2xl border border-line bg-white">
+              <div className="flex items-center justify-between bg-pine px-4 py-3 text-white">
+                <h2 className="text-sm font-semibold">
+                  {lane.step}. {lane.title}
+                </h2>
+                <Link to="/warehouse/queue" className="text-xs font-semibold text-white/90">
                   Open queue
                 </Link>
               </div>
-              <div className="divide-y divide-line">
+              <div className="px-4 pt-3">
+                <div className="h-2 overflow-hidden rounded-full bg-mist">
+                  <div className={`h-full ${lane.tone}`} style={{ width: overview.data ? `${(lane.count / busiest) * 100}%` : '0%' }} />
+                </div>
+              </div>
+              <div className="mt-2 divide-y divide-line">
                 {items.map((row) => (
                   <div key={row.id} className="px-4 py-3">
                     <p className="font-medium">{row.resellerOrderReference}</p>
