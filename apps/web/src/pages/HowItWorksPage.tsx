@@ -19,11 +19,11 @@ const points = [
 
 export function HowItWorksPage() {
   return (
-    <section className="mx-auto max-w-6xl px-4 py-16">
-      <h1 className="text-4xl text-pine-deep">How reselling works</h1>
-      <ol className="mt-10 grid gap-6 md:grid-cols-2">
+    <section className="mx-auto max-w-6xl px-4 py-12">
+      <h1 className="text-4xl">How reselling works</h1>
+      <ol className="mt-8 grid gap-4 md:grid-cols-2">
         {points.map((point, index) => (
-          <li key={point.title} className="rounded-3xl border border-line bg-white/50 p-6">
+          <li key={point.title} className="rounded-3xl bg-white p-6 shadow-sm ring-1 ring-black/5">
             <p className="text-sm text-clay">0{index + 1}</p>
             <h2 className="mt-2 text-2xl">{point.title}</h2>
             <p className="mt-2 leading-relaxed text-ink/75">{point.body}</p>

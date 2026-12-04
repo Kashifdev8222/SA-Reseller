@@ -82,8 +82,10 @@ export function ProductPage() {
   const actionError = reserve.error ?? purchase.error;
 
   return (
-    <section className="mx-auto grid max-w-6xl gap-8 px-4 py-8 lg:grid-cols-2">
-      <ProductPhoto name={item.name} imagePath={item.imagePath} />
+    <section className="mx-auto grid max-w-6xl items-start gap-8 px-4 py-8 lg:grid-cols-2">
+      <div className="overflow-hidden rounded-3xl bg-white shadow-sm ring-1 ring-black/5">
+        <ProductPhoto name={item.name} imagePath={item.imagePath} />
+      </div>
       <div>
         <p className="text-sm text-ink/55">
           <Link to={item.categorySlug ? `/catalog/${item.categorySlug}` : '/catalog'}>{item.categoryName ?? 'Catalog'}</Link>
@@ -92,7 +94,7 @@ export function ProductPage() {
         <h1 className="mt-2 text-4xl text-pine-deep">{item.name}</h1>
         <p className="mt-4 max-w-xl text-lg leading-relaxed text-ink/75">{item.description}</p>
         {variant ? (
-          <div className="mt-8 border border-line bg-white p-6">
+          <div className="mt-8 rounded-3xl bg-white p-6 shadow-sm ring-1 ring-black/5">
             <div className="flex flex-wrap items-end justify-between gap-4">
               <div>
                 {variant.wholesalePriceMinor !== undefined ? (

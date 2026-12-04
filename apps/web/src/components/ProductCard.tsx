@@ -7,6 +7,8 @@ export type ShopCard = {
   name: string;
   slug: string;
   brandName: string | null;
+  categoryName?: string | null;
+  categorySlug?: string | null;
   suggestedRetailMinor: number | null;
   wholesaleFromMinor?: number | null;
   inStock: boolean;
@@ -15,30 +17,33 @@ export type ShopCard = {
 };
 
 export function ProductCard({ product }: { product: ShopCard }) {
-  const price =
-    product.wholesaleFromMinor !== undefined && product.wholesaleFromMinor !== null
-      ? formatPence(product.wholesaleFromMinor)
-      : product.suggestedRetailMinor === null
-        ? 'Trade price'
-        : formatPence(product.suggestedRetailMinor);
-  const label = product.wholesaleFromMinor !== undefined ? 'Wholesale' : 'Suggested retail';
+  const trade = product.wholesaleFromMinor !== undefined && product.wholesaleFromMinor !== null;
+  const price = trade
+    ? formatPence(product.wholesaleFromMinor as number)
+    : product.suggestedRetailMinor === null
+      ? 'Trade price'
+      : formatPence(product.suggestedRetailMinor);
 
   return (
-    <Link to={`/catalog/product/${product.slug}`} className="group block bg-white">
-      <div className="relative overflow-hidden bg-mist">
+    <Link
+      to={`/catalog/product/${product.slug}`}
+      className="group block overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-black/5 transition hover:-translate-y-0.5 hover:shadow-md"
+    >
+      <div className="relative">
         <ProductPhoto name={product.name} imagePath={product.imagePath} />
-        <span className={`absolute top-3 left-3 rounded px-2 py-1 text-[11px] font-semibold ${product.inStock ? 'bg-white text-ok' : 'bg-white text-ink/50'}`}>
+        <span
+          className={`absolute bottom-3 left-3 rounded-full px-2.5 py-1 text-[11px] font-semibold ${
+            product.inStock ? 'bg-white text-ok' : 'bg-white/90 text-ink/50'
+          }`}
+        >
           {product.inStock ? 'In stock' : 'Out of stock'}
         </span>
       </div>
-      <div className="px-1 py-3">
-        <p className="text-[11px] font-medium tracking-wide text-ink/45 uppercase">{product.brandName ?? 'SA Reseller'}</p>
-        <h3 className="mt-1 text-[15px] leading-snug font-medium tracking-normal group-hover:underline">{product.name}</h3>
-        <p className="mt-2 text-sm font-semibold">{price}</p>
-        <p className="text-[11px] text-ink/45">
-          {label}
-          {product.availableQuantity !== undefined ? ` · ${product.availableQuantity} available` : ''}
-        </p>
+      <div className="px-3 pt-3 pb-4">
+        <p className="text-[11px] font-semibold tracking-wide text-ink/40 uppercase">{product.brandName ?? 'SA Reseller'}</p>
+        <h3 className="mt-1 line-clamp-2 min-h-10 text-sm leading-5 font-semibold tracking-normal">{product.name}</h3>
+        <p className="mt-2 text-base font-extrabold">{price}</p>
+        <p className="text-[11px] text-ink/45">{trade ? 'Wholesale' : 'Suggested retail'}</p>
       </div>
     </Link>
   );

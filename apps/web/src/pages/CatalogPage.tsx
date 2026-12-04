@@ -56,8 +56,8 @@ export function CatalogPage() {
   const total = products.data?.total ?? products.data?.data.length ?? 0;
 
   return (
-    <section className="mx-auto grid max-w-7xl gap-8 px-4 py-8 lg:grid-cols-[220px_1fr]">
-      <aside className="space-y-5">
+    <section className="mx-auto grid max-w-7xl gap-8 px-4 py-8 lg:grid-cols-[240px_1fr]">
+      <aside className="h-fit space-y-5 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-black/5">
         <div>
           <p className="text-xs font-semibold tracking-wide text-ink/45 uppercase">Category</p>
           <div className="mt-2 grid gap-1 text-sm">
@@ -124,10 +124,10 @@ export function CatalogPage() {
       <div>
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h1 className="text-3xl">{title}</h1>
+            <h1 className="text-4xl">{title}</h1>
             <p className="mt-1 text-sm text-ink/55">{products.isSuccess ? `${total} products` : 'Loading the catalog…'}</p>
           </div>
-          <select className="field w-auto" value={sort} onChange={(event) => update({ sort: event.target.value })}>
+          <select className="rounded-full border border-line bg-white px-4 py-2 text-sm" value={sort} onChange={(event) => update({ sort: event.target.value })}>
             <option value="newest">Newest</option>
             <option value="name">Name</option>
             <option value="price_asc">Price, low to high</option>
@@ -136,7 +136,7 @@ export function CatalogPage() {
         </div>
         {products.isError ? <p className="mt-8 text-clay">The catalog could not be loaded.</p> : null}
         {products.data && products.data.data.length === 0 ? <p className="mt-8 text-ink/70">No products match these filters.</p> : null}
-        <div className="mt-6 grid grid-cols-2 gap-x-3 gap-y-6 md:grid-cols-3">
+        <div className="mt-6 grid grid-cols-2 gap-3 md:grid-cols-3">
           {(products.data?.data ?? []).map((product) => (
             <ProductCard key={product.id} product={product} />
           ))}
