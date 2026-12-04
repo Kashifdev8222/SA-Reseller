@@ -15,12 +15,6 @@ import {
 } from '../../middleware/access.js';
 import { AppError } from '../../middleware/error.js';
 
-function notOpen(name: string) {
-  return asyncRoute(async () => {
-    throw new AppError(409, 'CONFLICT', `${name} is not open yet.`);
-  });
-}
-
 export function tradingRouter(env: ApiEnv, resolveActor?: AuthResolver) {
   const router = Router();
   const auth = requireAuth(env, resolveActor);
@@ -164,14 +158,6 @@ export function tradingRouter(env: ApiEnv, resolveActor?: AuthResolver) {
         'Online payment is not configured, so checkout cannot hold or allocate stock.',
       );
     }),
-  );
-
-  router.post(
-    '/fulfillment-requests',
-    auth,
-    requirePermission('fulfillment.create'),
-    requireTradingReseller,
-    notOpen('Fulfillment'),
   );
 
   return router;

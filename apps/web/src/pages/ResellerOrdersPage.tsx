@@ -1,7 +1,7 @@
 import { formatPence } from '@sa/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
-import { DeskNav } from '../components/DeskNav';
+import { DeskNav, resellerDeskLinks } from '../components/DeskNav';
 import { ApiError, apiFetch, fetchMe } from '../lib/api';
 
 type Reservation = {
@@ -25,10 +25,7 @@ type Purchase = {
   productSlug: string;
 };
 
-const links = [
-  { to: '/app', label: 'Profile', end: true },
-  { to: '/app/orders', label: 'Reservations' },
-];
+const links = resellerDeskLinks;
 
 function when(value: string) {
   return new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value));

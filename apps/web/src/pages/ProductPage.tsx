@@ -138,6 +138,9 @@ export function ProductPage() {
                 <button className="btn btn-clay" type="button" disabled={purchase.isPending} onClick={() => purchase.mutate()}>
                   {purchase.isPending ? 'Saving…' : 'Purchase'}
                 </button>
+                <Link to="/app/fulfillment" className="btn btn-ghost">
+                  Request fulfillment
+                </Link>
               </div>
             ) : (
               <div className="mt-6 flex flex-wrap gap-3">
@@ -155,7 +158,7 @@ export function ProductPage() {
             ) : null}
             {canTrade ? (
               <p className="mt-4 text-sm leading-relaxed text-ink/65">
-                A reservation holds stock for 72 hours and takes no payment. A purchase stays unconfirmed until the full wholesale amount is paid online. The payment provider is not connected yet, so checkout cannot allocate stock.
+                A reservation holds stock for 72 hours and takes no payment. A purchase stays unconfirmed until the full wholesale amount is paid online. The payment provider is not connected yet, so checkout cannot allocate stock. Fulfillment can send only stock that has already been paid for.
               </p>
             ) : null}
           </div>

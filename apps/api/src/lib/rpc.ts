@@ -14,7 +14,8 @@ export function throwRpc(error: PostgrestError): never {
   const code = Object.keys(messages).find((name) => error.message.includes(name));
   if (code) {
     const mapped = messages[code];
-    throw new AppError(mapped.status, code, mapped.message);
+    const after = error.message.slice(error.message.indexOf(code) + code.length).replace(/^[:\s]+/, '').trim();
+    throw new AppError(mapped.status, code, after || mapped.message);
   }
   throw new AppError(409, 'CONFLICT', 'The stock change could not be saved.');
 }

@@ -112,6 +112,31 @@ test('an active reseller passes the trading check and must send a reservation', 
   });
 });
 
+test('a pending reseller cannot request fulfillment', async () => {
+  await withServer(async (base) => {
+    const response = await post(base, '/fulfillment-requests', 'pending');
+    const body = await response.json();
+    assert.equal(response.status, 403);
+    assert.equal(body.error.code, 'FORBIDDEN');
+  });
+});
+
+test('an active reseller must send a fulfillment request', async () => {
+  await withServer(async (base) => {
+    const response = await post(base, '/fulfillment-requests', 'active');
+    const body = await response.json();
+    assert.equal(response.status, 400);
+    assert.equal(body.error.code, 'VALIDATION_ERROR');
+  });
+});
+
+test('warehouse staff cannot create a fulfillment request', async () => {
+  await withServer(async (base) => {
+    const response = await post(base, '/fulfillment-requests', 'staff');
+    assert.equal(response.status, 403);
+  });
+});
+
 test('checkout stays closed until a payment provider is configured', async () => {
   await withServer(async (base) => {
     const response = await post(base, '/payments/checkout', 'active');

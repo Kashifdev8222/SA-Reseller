@@ -1,6 +1,6 @@
 # Development plan
 
-Status: Phase 1 foundation is in the repository. Open decisions are still unset.
+Status: Phase 6 fulfillment requests are in the repository. Open decisions are still unset.
 
 ## Read this first
 

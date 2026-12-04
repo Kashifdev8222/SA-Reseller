@@ -7,6 +7,7 @@ import type { ApiEnv } from './lib/env.js';
 import type { AuthResolver } from './middleware/access.js';
 import { errorMiddleware } from './middleware/error.js';
 import { catalogRouter } from './modules/catalog/routes.js';
+import { fulfillmentRouter } from './modules/fulfillment/routes.js';
 import { healthRouter } from './modules/health/routes.js';
 import { identityRouter } from './modules/identity/routes.js';
 import { inventoryRouter } from './modules/inventory/routes.js';
@@ -33,6 +34,7 @@ export function createApp(env: ApiEnv, options: AppOptions = {}) {
   app.use('/api/v1', catalogRouter(env, options.resolveActor));
   app.use('/api/v1', inventoryRouter(env, options.resolveActor));
   app.use('/api/v1', tradingRouter(env, options.resolveActor));
+  app.use('/api/v1', fulfillmentRouter(env, options.resolveActor));
   app.use(errorMiddleware);
 
   if (existsSync(webDist)) {

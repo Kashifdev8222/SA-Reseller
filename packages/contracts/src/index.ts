@@ -164,6 +164,67 @@ export const purchaseCreateSchema = z.object({
   reservationId: z.string().uuid().optional(),
 });
 
+export const quoteRequestSchema = z.object({
+  shippingMethodId: z.string().uuid(),
+  countryCode: z.string().trim().length(2).default('GB'),
+  postalCode: z.string().trim().min(1),
+  lines: z
+    .array(
+      z.object({
+        variantId: z.string().uuid(),
+        warehouseId: z.string().uuid(),
+        quantity: z.number().int().positive(),
+      }),
+    )
+    .min(1),
+});
+
+const fulfillmentRecipientSchema = z.object({
+  recipientName: z.string().trim().default(''),
+  phone: z.string().trim().optional(),
+  phoneAlt: z.string().trim().optional(),
+  line1: z.string().trim().default(''),
+  line2: z.string().trim().optional(),
+  city: z.string().trim().default(''),
+  region: z.string().trim().optional(),
+  postalCode: z.string().trim().default(''),
+  countryCode: z.string().trim().length(2).default('GB'),
+  deliveryInstructions: z.string().trim().optional(),
+});
+
+export const fulfillmentCreateSchema = z
+  .object({
+    resellerOrderReference: z.string().trim().min(1).max(80),
+    destinationType: z.enum(['end_customer', 'reseller_address']),
+    resellerAddressId: z.string().uuid().optional(),
+    shippingMethodId: z.string().uuid(),
+    specialInstructions: z.string().trim().max(2000).optional(),
+    seenGrossMinor: z.number().int().nonnegative(),
+    recipient: fulfillmentRecipientSchema.optional(),
+    items: z
+      .array(
+        z.object({
+          allocationId: z.string().uuid(),
+          quantity: z.number().int().positive(),
+        }),
+      )
+      .min(1),
+  })
+  .superRefine((value, ctx) => {
+    if (value.destinationType === 'reseller_address' && !value.resellerAddressId) {
+      ctx.addIssue({ code: 'custom', path: ['resellerAddressId'], message: 'Choose an address' });
+    }
+    if (value.destinationType === 'end_customer' && value.resellerAddressId) {
+      ctx.addIssue({ code: 'custom', path: ['resellerAddressId'], message: 'A customer delivery has no reseller address' });
+    }
+    if (value.destinationType === 'end_customer') {
+      const recipient = value.recipient;
+      if (!recipient?.recipientName || !recipient.line1 || !recipient.city || !recipient.postalCode) {
+        ctx.addIssue({ code: 'custom', path: ['recipient'], message: 'Enter the recipient' });
+      }
+    }
+  });
+
 export const productPatchSchema = z.object({
   name: z.string().trim().min(1).optional(),
   description: z.string().trim().optional(),

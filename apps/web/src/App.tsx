@@ -12,6 +12,7 @@ import { InfoPage } from './pages/InfoPage';
 import { ProductPage } from './pages/ProductPage';
 import { RegisterPage } from './pages/RegisterPage';
 import { ResellerDeskPage } from './pages/ResellerDeskPage';
+import { FulfillmentPage } from './pages/FulfillmentPage';
 import { ResellerOrdersPage } from './pages/ResellerOrdersPage';
 import { SignInPage } from './pages/SignInPage';
 
@@ -51,6 +52,14 @@ export function App() {
           element={
             <RequireSession>
               <ResellerOrdersPage />
+            </RequireSession>
+          }
+        />
+        <Route
+          path="app/fulfillment"
+          element={
+            <RequireSession>
+              <FulfillmentPage />
             </RequireSession>
           }
         />

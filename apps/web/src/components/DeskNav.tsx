@@ -1,5 +1,11 @@
 import { NavLink } from 'react-router-dom';
 
+export const resellerDeskLinks = [
+  { to: '/app', label: 'Profile', end: true },
+  { to: '/app/orders', label: 'Reservations' },
+  { to: '/app/fulfillment', label: 'Fulfillment' },
+];
+
 export function DeskNav({ links }: { links: { to: string; label: string; end?: boolean }[] }) {
   return (
     <nav className="mt-6 flex flex-wrap gap-2">

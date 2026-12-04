@@ -1,8 +1,8 @@
 # SA Reseller progress
 
-Last updated: 3 December 2026.
+Last updated: 4 December 2026.
 
-Current phase: **Phases 3 to 5 are implemented and need a push to reach the live site.** The public catalog is a shop: search, category, brand, price, and stock filters, with product photos. Admin can edit or archive a product, replace its photo, receive stock, correct stock with a reason, and read the ledger. Reservations last 72 hours and a job releases whatever is still reserved. Purchases stay awaiting payment. Checkout cannot hold stock until a payment provider and a hold duration are chosen. Fulfillment is not open yet.
+Current phase: **Phase 6 is implemented locally.** An active reseller can request fulfillment of paid stock. The request stores their order reference, a recipient snapshot, and the delivery charge they were shown. It does not create a customer account, and it does not mark delivery paid. There is still no paid stock, because checkout cannot allocate until a payment provider and a hold duration are chosen. There is still no delivery price: if no delivery rule matches, the request cannot be confirmed, and a missing rule is not treated as free. Cancellation of a fulfillment request stays closed while BD-10 is open. Warehouse status changes, packing slips, and shipments are later phases.
 
 ## Business model on record
 
@@ -18,7 +18,7 @@ SA Reseller supplies the catalog, warehouse, packing, and delivery. A reseller r
 | 3 | Public website and catalog | Built. Guests see suggested retail and in stock or out of stock. Wholesale price and exact quantity are for an active reseller or staff |
 | 4 | Admin product and warehouse | Built. Products, the default London warehouse, and stock receipts |
 | 5 | Reseller dashboard, reservations, purchases | Built. Reservations hold stock for 72 hours. Purchases stay awaiting payment and do not allocate |
-| 6 | Fulfillment requests | Not started |
+| 6 | Fulfillment requests | Built. A request commits the whole remaining paid allocation, stores the recipient, and stores the delivery quote that was shown. Partials are rejected. No customer user is created |
 | 7 | Packing, delivery, tracking | Not started |
 | 8 | Payments and invoices | Not started |
 | 9 | Warehouse operations | Not started |
@@ -56,6 +56,20 @@ Not seeded, and not chosen in code: VAT rate, price-entry mode, checkout-hold mi
 
 BD-01, BD-02, BD-10, BD-12, BD-14, BD-16, BD-17, BD-18, BD-19, BD-20, BD-21, BD-22, BD-23, BD-24, and BD-25. Also open: the online payment provider, when the separate delivery charge is collected, and product returns, restock, and wholesale refunds.
 
+## Phase 6
+
+Shipped:
+
+- `POST /pricing/quotes` returns the matching delivery charge and does not save it. No matching rule returns `NOT_CONFIGURED`. An explicit saved amount of 0 pence is free. VAT stays 0 while the business is unregistered.
+- `POST /fulfillment-requests` locks a paid allocation, commits the whole remainder, and stores the reseller reference, recipient snapshot, and that delivery charge as quoted and unpaid. `delivery_collection_timing` stays null.
+- A direct-to-customer request copies the reseller brand. Delivery to the reseller uses operational packaging and does not copy the brand.
+- Reserved quantity and payment-hold quantity are not fulfillment stock. An unpaid purchase cannot be sent.
+- The reseller desk has a Fulfillment page. It says when there is no paid stock and when no delivery method or rule is available.
+
+Checked: `npm run typecheck` passed. `npm run verify:schema` applied all 14 migrations and still found no seeded delivery price, VAT rate, or checkout-hold minutes. API tests cover the quote, the recipient snapshot, the unpaid delivery charge, a rejected partial, and the fact that no customer user is created.
+
+Not in this phase: delivery-rule administration, packing slips, shipment tracking, warehouse status changes, and fulfillment cancellation.
+
 ## Next
 
-Phase 2 needs a Supabase project. Copy `.env.example` and fill `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `VITE_SUPABASE_URL`, and `VITE_SUPABASE_ANON_KEY`. Then email sign-in, the profile trigger already in the migration, and permission checks.
+Phase 7 is delivery rules, failed-delivery rules, the shipment record, and the reseller-branded parcel. Do not invent a delivery price while doing that. Checkout stays closed until a payment provider and a hold duration are chosen.
