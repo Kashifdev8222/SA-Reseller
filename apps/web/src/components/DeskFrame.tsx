@@ -13,8 +13,8 @@ export function DeskFrame({
   children: ReactNode;
 }) {
   return (
-    <div className="mx-auto grid max-w-6xl gap-8 px-4 py-8 lg:grid-cols-[220px_minmax(0,1fr)]">
-      <aside className="rounded-3xl border border-line bg-white p-4 lg:sticky lg:top-4 lg:self-start">
+    <div className="mx-auto grid max-w-7xl gap-8 px-4 py-8 lg:grid-cols-[240px_minmax(0,1fr)]">
+      <aside className="rounded-3xl border border-line bg-white p-4 shadow-[0_1px_2px_rgba(17,17,17,0.04)] lg:sticky lg:top-24 lg:self-start">
         <p className="px-2 text-xs font-semibold tracking-[0.16em] text-ink/45 uppercase">{kicker}</p>
         <nav className="mt-3 grid gap-1">
           {links.map((link) => (

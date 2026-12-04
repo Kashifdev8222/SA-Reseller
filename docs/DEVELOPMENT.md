@@ -123,7 +123,7 @@ The first live host is one Render web service, defined in `render.yaml`. The API
    - `SUPABASE_SERVICE_ROLE_KEY` — server only. Never a `VITE_` name
    - `VITE_SUPABASE_URL` — the same project URL. Render reads this during the build
    - `VITE_SUPABASE_ANON_KEY` — the public anon key
-   - `CORS_ORIGINS` — the Render site URL, for example `https://sa-reseller.onrender.com`
+   - `CORS_ORIGINS` — the Render site URL. Today that is `https://sa-reseller.onrender.com`. After the service is renamed in the Render dashboard it is `https://ra-reseller.onrender.com`
 4. Leave `VITE_API_BASE_URL` unset so the live site calls the API on the same host.
 5. Apply the SQL migrations to the Supabase database before expecting `database: connected`. The health check still returns HTTP 200 when the schema is missing, so Render can boot.
 

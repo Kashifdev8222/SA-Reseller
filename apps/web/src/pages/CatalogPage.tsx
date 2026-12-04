@@ -57,8 +57,12 @@ export function CatalogPage() {
 
   return (
     <section className="mx-auto max-w-7xl px-4 py-8">
-      <h1 className="text-4xl sm:text-5xl">{title}</h1>
-      <p className="mt-2 text-sm text-ink/55">{products.isSuccess ? `${total} products` : 'Loading the catalog…'}</p>
+      <p className="text-sm font-semibold tracking-[0.16em] text-pine uppercase">Catalog</p>
+      <h1 className="mt-2 text-4xl sm:text-5xl">{title}</h1>
+      <p className="mt-2 max-w-2xl text-sm leading-relaxed text-ink/60">
+        {products.isSuccess ? `${total} products. ` : 'Loading the catalog. '}
+        Guests see a suggested retail price. An approved vendor sees the wholesale price and can reserve or buy.
+      </p>
 
       <div className="mt-5 flex flex-wrap gap-2 text-sm">
         <Link to="/catalog" className={`rounded-full px-3 py-1.5 ${categorySlug ? 'bg-white ring-1 ring-line' : 'bg-ink text-white'}`}>

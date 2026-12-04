@@ -2,6 +2,7 @@ import { registerFormSchema, type RegisterFormInput } from '@sa/contracts';
 import { useState, type ReactNode } from 'react';
 import { useForm } from 'react-hook-form';
 import { Link, useNavigate } from 'react-router-dom';
+import { AuthPanel } from '../components/AuthPanel';
 import { PasswordField } from '../components/PasswordField';
 import { zodFormResolver } from '../lib/form';
 import { getBrowserSupabase } from '../lib/supabase';
@@ -46,13 +47,11 @@ export function RegisterPage() {
   }
 
   return (
-    <section className="mx-auto max-w-lg px-4 py-16">
-      <h1 className="text-4xl text-pine-deep">Become a reseller</h1>
-      <p className="mt-4 leading-relaxed text-ink/75">
-        A new account starts as pending. You can complete your profile, and you cannot reserve or buy stock until an
-        administrator marks the account active.
-      </p>
-      <form className="mt-8 space-y-4" onSubmit={form.handleSubmit(onSubmit)} noValidate>
+    <AuthPanel
+      title="Create an account"
+      lede="A new vendor account starts as pending. You can fill in the business details. Reserving, paying, and sending stay closed until the owner approves the account."
+    >
+      <form className="space-y-4" onSubmit={form.handleSubmit(onSubmit)} noValidate>
         <Field label="Your name" error={form.formState.errors.fullName?.message}>
           <input className="field" autoComplete="name" {...form.register('fullName')} />
         </Field>
@@ -79,11 +78,11 @@ export function RegisterPage() {
         </button>
       </form>
       <p className="mt-6">
-        <Link to="/sign-in" className="text-pine underline">
+        <Link to="/sign-in" className="font-semibold text-pine">
           Already registered
         </Link>
       </p>
-    </section>
+    </AuthPanel>
   );
 }
 

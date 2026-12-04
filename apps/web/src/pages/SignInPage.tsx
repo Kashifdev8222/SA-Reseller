@@ -2,6 +2,7 @@ import { signInFormSchema, type SignInFormInput } from '@sa/contracts';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Link, useNavigate } from 'react-router-dom';
+import { AuthPanel } from '../components/AuthPanel';
 import { PasswordField } from '../components/PasswordField';
 import { zodFormResolver } from '../lib/form';
 import { getBrowserSupabase } from '../lib/supabase';
@@ -36,12 +37,11 @@ export function SignInPage() {
   }
 
   return (
-    <section className="mx-auto max-w-lg px-4 py-16">
-      <h1 className="text-4xl text-pine-deep">Sign in</h1>
-      <p className="mt-4 leading-relaxed text-ink/75">
-        Reseller, admin, and warehouse accounts use this page. Each person only sees the tools their role allows.
-      </p>
-      <form className="mt-8 space-y-4" onSubmit={form.handleSubmit(onSubmit)} noValidate>
+    <AuthPanel
+      title="Sign in"
+      lede="Vendors, the owner, and warehouse staff use this page. Each person only sees the tools their role allows."
+    >
+      <form className="space-y-4" onSubmit={form.handleSubmit(onSubmit)} noValidate>
         <label className="block text-sm">
           Email
           <input
@@ -67,10 +67,10 @@ export function SignInPage() {
         </button>
       </form>
       <p className="mt-6">
-        <Link to="/register" className="text-pine underline">
-          New reseller application
+        <Link to="/register" className="font-semibold text-pine">
+          Create a vendor account
         </Link>
       </p>
-    </section>
+    </AuthPanel>
   );
 }

@@ -111,6 +111,22 @@ export function ResellerDeskPage() {
           ? `This account is ${status}. You can update the business details. Reserving, paying, and sending stay closed until an owner approves the account.`
           : 'Choose products, reserve them for 72 hours or pay the wholesale price, then send the parcel to your customer. RA Reseller packs and delivers. Packing has no separate charge.'}
       </p>
+      {tradingClosed ? null : (
+        <div className="mt-6 grid gap-3 sm:grid-cols-3">
+          <Link to="/catalog" className="rounded-2xl bg-ink p-5 text-white">
+            <p className="text-sm text-white/60">Catalog</p>
+            <p className="mt-2 text-xl font-bold">Choose products</p>
+          </Link>
+          <Link to="/app/orders" className="rounded-2xl border border-line bg-white p-5">
+            <p className="text-sm text-ink/50">Stock</p>
+            <p className="mt-2 text-xl font-bold">Reserve or pay</p>
+          </Link>
+          <Link to="/app/fulfillment" className="rounded-2xl border border-line bg-white p-5">
+            <p className="text-sm text-ink/50">Delivery</p>
+            <p className="mt-2 text-xl font-bold">Send to a customer</p>
+          </Link>
+        </div>
+      )}
       <div className="mt-6 grid gap-3 sm:grid-cols-3">
         <StatCard label="Paid stock" value={figures ? String(figures.openAllocations) : '—'} hint="Ready to send after payment" />
         <StatCard label="Open sends" value={figures ? String(figures.openFulfillments) : '—'} hint="Parcels not yet finished" />

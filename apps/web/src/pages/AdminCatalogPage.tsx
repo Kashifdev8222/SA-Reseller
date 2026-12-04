@@ -2,7 +2,8 @@ import { formatPence } from '@sa/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { adminDeskLinks, DeskNav } from '../components/DeskNav';
+import { DeskFrame } from '../components/DeskFrame';
+import { adminDeskLinks } from '../components/DeskNav';
 import { ApiError, apiFetch, fetchMe } from '../lib/api';
 import { poundsToPence } from '../lib/money';
 
@@ -136,10 +137,8 @@ export function AdminCatalogPage() {
   }
 
   return (
-    <section className="mx-auto max-w-6xl px-4 py-12">
-      <p className="text-sm tracking-[0.16em] text-pine uppercase">Admin</p>
-      <h1 className="mt-2 text-5xl text-pine-deep">Catalog</h1>
-      <DeskNav links={adminDeskLinks} />
+    <DeskFrame kicker="Owner" title="Products" links={adminDeskLinks}>
+      <p className="mt-3 max-w-2xl text-ink/70">Add a product, then record stock on the Stock page before a vendor can reserve it.</p>
       <div className="mt-8 grid gap-10 lg:grid-cols-[0.8fr_1.2fr]">
         <form
           className="space-y-3 rounded-3xl border border-line bg-white/70 p-5"
@@ -293,7 +292,7 @@ export function AdminCatalogPage() {
           {catalog.data?.data.length === 0 ? <p className="text-ink/70">No products yet.</p> : null}
         </div>
       </div>
-    </section>
+    </DeskFrame>
   );
 }
 

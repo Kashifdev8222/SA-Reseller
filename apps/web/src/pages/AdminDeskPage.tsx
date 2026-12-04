@@ -2,6 +2,7 @@ import { formatPence, staffInviteSchema } from '@sa/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
+import { Link } from 'react-router-dom';
 import type { z } from 'zod';
 import { adminDeskLinks } from '../components/DeskNav';
 import { DeskFrame, StatCard } from '../components/DeskFrame';
@@ -69,8 +70,30 @@ export function AdminDeskPage() {
   return (
     <DeskFrame kicker="Owner" title="Dashboard" links={adminDeskLinks}>
       <p className="mt-3 max-w-2xl text-ink/70">
-        Products, vendor accounts, wholesale payment, and delivery. Packing is done in the warehouse and has no separate charge. Set a delivery price before a parcel can be confirmed.
+        List products, approve vendors, and set the delivery price. Packing is done in the warehouse and has no separate charge.
       </p>
+      <div className="mt-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <Link to="/admin/catalog" className="rounded-2xl bg-ink p-5 text-white">
+          <p className="text-sm text-white/60">Catalog</p>
+          <p className="mt-2 text-xl font-bold">Add a product</p>
+          <p className="mt-2 text-sm text-white/70">Name, price, and photo. Then receive the stock.</p>
+        </Link>
+        <Link to="/admin/stock" className="rounded-2xl border border-line bg-white p-5">
+          <p className="text-sm text-ink/50">Warehouse</p>
+          <p className="mt-2 text-xl font-bold">Record stock</p>
+          <p className="mt-2 text-sm text-ink/60">A product cannot be reserved until units are received.</p>
+        </Link>
+        <Link to="/admin/delivery" className="rounded-2xl border border-line bg-white p-5">
+          <p className="text-sm text-ink/50">Delivery</p>
+          <p className="mt-2 text-xl font-bold">Set the price</p>
+          <p className="mt-2 text-sm text-ink/60">A missing price is not free and blocks a send.</p>
+        </Link>
+        <Link to="/warehouse/queue" className="rounded-2xl border border-line bg-white p-5">
+          <p className="text-sm text-ink/50">Dispatch</p>
+          <p className="mt-2 text-xl font-bold">Send parcels</p>
+          <p className="mt-2 text-sm text-ink/60">Move each order one step at a time.</p>
+        </Link>
+      </div>
       <div className="mt-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard label="Stock on hand" value={stats ? String(stats.stockOnHand) : '—'} hint="Units in the warehouse" />
         <StatCard label="Open reservations" value={stats ? String(stats.openReservations) : '—'} hint="Held for 72 hours" />

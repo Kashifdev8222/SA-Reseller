@@ -1,6 +1,10 @@
 # RA Reseller runbook
 
-The live site is one Render web service at `https://sa-reseller.onrender.com`. It serves the website and the API. The database is the hosted Supabase project. Secrets stay in Render and in the local `.env` files. They are not committed.
+The live site is one Render web service. It still answers at `https://sa-reseller.onrender.com` until that service is renamed. The public name to use is `https://ra-reseller.onrender.com`. It serves the website and the API. The database is the hosted Supabase project. Secrets stay in Render and in the local `.env` files. They are not committed.
+
+Rename the existing service in the Render dashboard under Settings → Name, to `ra-reseller`. That changes the address. Do not change `name` in `render.yaml`. A different name there makes Render create a second empty service and leaves the secrets on the old one.
+
+After the rename, set `CORS_ORIGINS` to `https://ra-reseller.onrender.com` and point the Stripe webhook at `https://ra-reseller.onrender.com/api/v1/payments/provider-events`.
 
 ## What is running
 
@@ -19,13 +23,13 @@ Set these on Render. Leave the values out of git.
 - `SUPABASE_SERVICE_ROLE_KEY`
 - `VITE_SUPABASE_URL`
 - `VITE_SUPABASE_ANON_KEY`
-- `CORS_ORIGINS` set to `https://sa-reseller.onrender.com`
+- `CORS_ORIGINS` set to the live address. That is `https://sa-reseller.onrender.com` until the service is renamed, then `https://ra-reseller.onrender.com`
 - `STRIPE_SECRET_KEY`
 - `STRIPE_WEBHOOK_SECRET`
 
 Leave `VITE_API_BASE_URL` unset so the live site calls the API on the same host. Do not put the database password on Render. The API uses the Supabase service-role key.
 
-Stripe sends payment notifications to `https://sa-reseller.onrender.com/api/v1/payments/provider-events`.
+Stripe sends payment notifications to `https://sa-reseller.onrender.com/api/v1/payments/provider-events` until the service is renamed, then to `https://ra-reseller.onrender.com/api/v1/payments/provider-events`.
 
 ## Backups
 
