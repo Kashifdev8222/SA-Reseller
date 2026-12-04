@@ -41,6 +41,7 @@ type FulfillmentRequest = {
   deliveryGrossMinor: number | null;
   deliveryPaymentStatus: string;
   deliveryCollectionTiming: string | null;
+  trackingNumber: string | null;
   recipientName: string;
   city: string;
   createdAt: string;
@@ -448,9 +449,13 @@ export function FulfillmentPage() {
                   {row.recipientName}
                   {row.city ? `, ${row.city}` : ''} · {row.status.replaceAll('_', ' ')} ·{' '}
                   {row.deliveryGrossMinor === null ? 'Delivery not quoted' : formatPence(row.deliveryGrossMinor)} ·{' '}
-                  {row.deliveryPaymentStatus === 'quoted_unpaid' ? 'delivery not paid' : row.deliveryPaymentStatus.replaceAll('_', ' ')}
-                </p>
-              </article>
+                {row.deliveryPaymentStatus === 'quoted_unpaid' ? 'delivery not paid' : row.deliveryPaymentStatus.replaceAll('_', ' ')}
+                {row.trackingNumber ? ` · ${row.trackingNumber}` : ''}
+              </p>
+              <Link to={`/app/fulfillment/${row.id}/parcel`} className="mt-2 inline-block text-sm text-pine">
+                Parcel
+              </Link>
+            </article>
             ))}
             {requests.data?.data.length === 0 ? <p className="text-ink/70">No fulfillment requests yet.</p> : null}
           </div>

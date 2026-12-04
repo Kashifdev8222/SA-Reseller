@@ -1,4 +1,4 @@
-import { fulfillmentCreateSchema, quoteRequestSchema } from '@sa/contracts';
+import { fulfillmentCreateSchema, quoteRequestSchema, shipmentEventSchema, shipmentWriteSchema } from '@sa/contracts';
 import { Router } from 'express';
 import { z } from 'zod';
 import type { ApiEnv } from '../../lib/env.js';
@@ -14,6 +14,7 @@ import {
   type AuthResolver,
 } from '../../middleware/access.js';
 import { AppError } from '../../middleware/error.js';
+import { packingSlip } from './packing-slip.js';
 
 const statusSchema = z.enum([
   'pending',
@@ -108,7 +109,7 @@ export function fulfillmentRouter(env: ApiEnv, resolveActor?: AuthResolver) {
       let request = supabase
         .from('fulfillment_requests')
         .select(
-          'id, reseller_profile_id, reseller_order_reference, destination_type, packaging_mode, status, delivery_net_minor, vat_minor, grand_gross_minor, delivery_payment_status, delivery_collection_timing, currency_code, submitted_at, created_at, fulfillment_recipients(recipient_name, city, postal_code, country_code), fulfillment_items(quantity, product_name_snapshot), fulfillment_charges(charge_type, description, gross_amount_minor)',
+          'id, reseller_profile_id, reseller_order_reference, destination_type, packaging_mode, status, delivery_net_minor, vat_minor, grand_gross_minor, delivery_payment_status, delivery_collection_timing, currency_code, submitted_at, created_at, fulfillment_recipients(recipient_name, city, postal_code, country_code), fulfillment_items(quantity, product_name_snapshot), fulfillment_charges(charge_type, description, gross_amount_minor), shipments(tracking_number, status)',
         )
         .order('created_at', { ascending: false });
       if (!canReadAll(actor)) {
@@ -134,7 +135,7 @@ export function fulfillmentRouter(env: ApiEnv, resolveActor?: AuthResolver) {
       const { data, error } = await supabase
         .from('fulfillment_requests')
         .select(
-          'id, reseller_profile_id, reseller_order_reference, destination_type, packaging_mode, special_instructions, status, delivery_net_minor, vat_minor, grand_gross_minor, delivery_payment_status, delivery_collection_timing, currency_code, submitted_at, created_at, fulfillment_recipients(recipient_name, phone, phone_alt, line1, line2, city, region, postal_code, country_code, delivery_instructions), fulfillment_items(quantity, product_name_snapshot, sku_snapshot, variant_name_snapshot), fulfillment_charges(charge_type, charge_status, description, net_amount_minor, vat_amount_minor, gross_amount_minor)',
+          'id, reseller_profile_id, reseller_order_reference, destination_type, packaging_mode, special_instructions, status, delivery_net_minor, vat_minor, grand_gross_minor, delivery_payment_status, delivery_collection_timing, currency_code, submitted_at, created_at, fulfillment_recipients(recipient_name, phone, phone_alt, line1, line2, city, region, postal_code, country_code, delivery_instructions), fulfillment_items(quantity, product_name_snapshot, sku_snapshot, variant_name_snapshot), fulfillment_charges(charge_type, charge_status, description, net_amount_minor, vat_amount_minor, gross_amount_minor), shipments(id, tracking_number, status)',
         )
         .eq('id', req.params.id)
         .maybeSingle();
@@ -143,6 +144,112 @@ export function fulfillmentRouter(env: ApiEnv, resolveActor?: AuthResolver) {
         throw new AppError(404, 'NOT_FOUND', 'Fulfillment request not found.');
       }
       res.json({ data: presentFulfillment(data, true) });
+    }),
+  );
+
+  router.get(
+    '/fulfillment-requests/:id/packing-slip',
+    auth,
+    requirePermission('fulfillment.read'),
+    asyncRoute(async (req, res) => {
+      const actor = res.locals.actor as Actor;
+      const id = uuidParam(req.params.id);
+      const supabase = getServiceClient(env);
+      const { data, error } = await supabase
+        .from('fulfillment_requests')
+        .select(
+          'id, reseller_profile_id, reseller_order_reference, destination_type, brand_name_snapshot, branding_details_snapshot, logo_storage_path_snapshot, fulfillment_recipients(recipient_name, phone, line1, line2, city, region, postal_code, country_code, delivery_instructions), fulfillment_items(product_name_snapshot, quantity)',
+        )
+        .eq('id', id)
+        .maybeSingle();
+      if (error) throw new AppError(409, 'CONFLICT', 'The parcel could not be loaded.');
+      if (!data || (!canReadAll(actor) && data.reseller_profile_id !== actor.reseller?.id)) {
+        throw new AppError(404, 'NOT_FOUND', 'Fulfillment request not found.');
+      }
+      res.json({ data: packingSlip(data) });
+    }),
+  );
+
+  router.post(
+    '/fulfillment-requests/:id/shipment',
+    auth,
+    requirePermission('fulfillment.transition'),
+    asyncRoute(async (req, res) => {
+      const id = uuidParam(req.params.id);
+      const body = shipmentWriteSchema.parse(req.body);
+      const supabase = getServiceClient(env);
+      const existingRequest = await supabase.from('fulfillment_requests').select('id').eq('id', id).maybeSingle();
+      if (existingRequest.error) throw new AppError(409, 'CONFLICT', 'The shipment could not be saved.');
+      if (!existingRequest.data) throw new AppError(404, 'NOT_FOUND', 'Fulfillment request not found.');
+      const existing = await supabase
+        .from('shipments')
+        .select('id')
+        .eq('fulfillment_request_id', id)
+        .order('created_at', { ascending: true })
+        .limit(1);
+      if (existing.error) throw new AppError(409, 'CONFLICT', 'The shipment could not be saved.');
+      const current = existing.data?.[0];
+      const saved = current
+        ? await supabase
+            .from('shipments')
+            .update({
+              tracking_number: body.trackingNumber,
+              courier_id: body.courierId ?? null,
+              shipping_method_id: body.shippingMethodId ?? null,
+            })
+            .eq('id', current.id)
+            .select('id, tracking_number, status')
+            .single()
+        : await supabase
+            .from('shipments')
+            .insert({
+              fulfillment_request_id: id,
+              tracking_number: body.trackingNumber,
+              courier_id: body.courierId ?? null,
+              shipping_method_id: body.shippingMethodId ?? null,
+              status: 'ready',
+            })
+            .select('id, tracking_number, status')
+            .single();
+      if (saved.error || !saved.data) throw new AppError(409, 'CONFLICT', 'The shipment could not be saved.');
+      res.status(current ? 200 : 201).json({
+        data: {
+          id: saved.data.id,
+          trackingNumber: saved.data.tracking_number,
+          status: saved.data.status,
+          dispatched: false,
+        },
+      });
+    }),
+  );
+
+  router.post(
+    '/shipments/:id/events',
+    auth,
+    requirePermission('fulfillment.transition'),
+    asyncRoute(async (req, res) => {
+      const id = uuidParam(req.params.id);
+      const body = shipmentEventSchema.parse(req.body);
+      const actor = res.locals.actor as Actor;
+      const supabase = getServiceClient(env);
+      const shipment = await supabase.from('shipments').select('id, status').eq('id', id).maybeSingle();
+      if (shipment.error) throw new AppError(409, 'CONFLICT', 'The tracking note could not be saved.');
+      if (!shipment.data) throw new AppError(404, 'NOT_FOUND', 'Shipment not found.');
+      const { data, error } = await supabase
+        .from('shipment_events')
+        .insert({
+          shipment_id: id,
+          status: shipment.data.status,
+          description: body.description,
+          actor_profile_id: actor.profileId,
+          source: 'staff',
+        })
+        .select('id, status, description, happened_at')
+        .single();
+      if (error || !data) throw new AppError(409, 'CONFLICT', 'The tracking note could not be saved.');
+      res.status(201).json({
+        data: { id: data.id, status: data.status, description: data.description, happenedAt: data.happened_at },
+      });
     }),
   );
 
@@ -200,6 +307,12 @@ function canReadAll(actor: Actor) {
   return actor.permissions.includes('admin.access') || actor.permissions.includes('warehouse.access');
 }
 
+function uuidParam(value: string) {
+  const parsed = z.string().uuid().safeParse(value);
+  if (!parsed.success) throw new AppError(400, 'VALIDATION_ERROR', 'The request is not valid.');
+  return parsed.data;
+}
+
 function presentAllocation(row: {
   id: string;
   variant_id: string;
@@ -255,6 +368,7 @@ function presentFulfillment(
     fulfillment_recipients: unknown;
     fulfillment_items: unknown;
     fulfillment_charges: unknown;
+    shipments?: unknown;
   },
   detail = false,
 ) {
@@ -283,6 +397,7 @@ function presentFulfillment(
     vat_amount_minor?: number | null;
   }>(row.fulfillment_charges);
   const delivery = charges.find((charge) => charge.charge_type === 'delivery') ?? null;
+  const shipment = asArray<{ tracking_number: string | null; status: string }>(row.shipments)[0] ?? null;
   return {
     id: row.id,
     resellerOrderReference: row.reseller_order_reference,
@@ -298,6 +413,8 @@ function presentFulfillment(
     deliveryPaymentStatus: row.delivery_payment_status,
     deliveryCollectionTiming: row.delivery_collection_timing,
     deliveryDescription: delivery?.description ?? '',
+    trackingNumber: shipment?.tracking_number ?? null,
+    shipmentStatus: shipment?.status ?? null,
     recipientName: recipient?.recipient_name ?? '',
     city: recipient?.city ?? '',
     postalCode: recipient?.postal_code ?? '',

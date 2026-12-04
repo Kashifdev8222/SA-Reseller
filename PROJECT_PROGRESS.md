@@ -2,7 +2,7 @@
 
 Last updated: 4 December 2026.
 
-Current phase: **Phase 6 is implemented locally.** An active reseller can request fulfillment of paid stock. The request stores their order reference, a recipient snapshot, and the delivery charge they were shown. It does not create a customer account, and it does not mark delivery paid. There is still no paid stock, because checkout cannot allocate until a payment provider and a hold duration are chosen. There is still no delivery price: if no delivery rule matches, the request cannot be confirmed, and a missing rule is not treated as free. Cancellation of a fulfillment request stays closed while BD-10 is open. Warehouse status changes, packing slips, and shipments are later phases.
+Current phase: **Phase 7 is implemented locally.** An admin can save a delivery method and a delivery price, including an explicit £0. If no price is saved, a fulfillment request still cannot be confirmed. A parcel slip shows the reseller brand for a customer delivery and hides the wholesale price. Staff can record a tracking number. That record does not dispatch stock. Checkout is still closed, so there is still no paid stock to send.
 
 ## Business model on record
 
@@ -19,7 +19,7 @@ SA Reseller supplies the catalog, warehouse, packing, and delivery. A reseller r
 | 4 | Admin product and warehouse | Built. Products, the default London warehouse, and stock receipts |
 | 5 | Reseller dashboard, reservations, purchases | Built. Reservations hold stock for 72 hours. Purchases stay awaiting payment and do not allocate |
 | 6 | Fulfillment requests | Built. A request commits the whole remaining paid allocation, stores the recipient, and stores the delivery quote that was shown. Partials are rejected. No customer user is created |
-| 7 | Packing, delivery, tracking | Not started |
+| 7 | Delivery prices, shipment record, parcel | Built. Admin saves delivery and failed-delivery prices. A missing price stays `NOT_CONFIGURED`. £0 is free only when saved. The parcel omits wholesale price. Tracking does not dispatch stock |
 | 8 | Payments and invoices | Not started |
 | 9 | Warehouse operations | Not started |
 | 10 | Notifications and reporting | Not started |
@@ -70,6 +70,20 @@ Checked: `npm run typecheck` passed. `npm run verify:schema` applied all 14 migr
 
 Not in this phase: delivery-rule administration, packing slips, shipment tracking, warehouse status changes, and fulfillment cancellation.
 
+## Phase 7
+
+Shipped:
+
+- Admin → Delivery. A method and a price are saved only when an administrator enters them. `0` is an explicit free delivery. Ending a price stops it applying to a new request. A price already copied onto a request is not deleted.
+- Failed-delivery prices can be saved. Saving one does not charge anyone.
+- The parcel page shows the reseller brand, logo, recipient, item names, quantities, and the reseller order reference. It leaves out wholesale price, product codes, and the warehouse.
+- A parcel to the reseller is an operational slip and does not use that brand.
+- Warehouse → Tracking stores a tracking number on the shipment. Stock stays where it is.
+
+Checked: parcel content is covered by a unit test. A reseller and a warehouse account are rejected from saving a delivery price. A reseller is rejected from recording tracking.
+
+Not in this phase: paying for wholesale stock, moving a request through picking and dispatch, and charging a failed delivery. Those stay later.
+
 ## Next
 
-Phase 7 is delivery rules, failed-delivery rules, the shipment record, and the reseller-branded parcel. Do not invent a delivery price while doing that. Checkout stays closed until a payment provider and a hold duration are chosen.
+Phase 8 is online wholesale payment. It stays closed until a payment provider and a hold duration are chosen. Do not invent either.

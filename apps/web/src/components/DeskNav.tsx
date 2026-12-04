@@ -1,5 +1,12 @@
 import { NavLink } from 'react-router-dom';
 
+export const adminDeskLinks = [
+  { to: '/admin', label: 'Resellers', end: true },
+  { to: '/admin/catalog', label: 'Catalog' },
+  { to: '/admin/stock', label: 'Stock' },
+  { to: '/admin/delivery', label: 'Delivery' },
+];
+
 export const resellerDeskLinks = [
   { to: '/app', label: 'Profile', end: true },
   { to: '/app/orders', label: 'Reservations' },

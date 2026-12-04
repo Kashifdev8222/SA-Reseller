@@ -130,6 +130,29 @@ test('an active reseller must send a fulfillment request', async () => {
   });
 });
 
+test('a reseller cannot save a delivery price', async () => {
+  await withServer(async (base) => {
+    const response = await post(base, '/admin/charge-rules', 'active');
+    const body = await response.json();
+    assert.equal(response.status, 403);
+    assert.equal(body.error.code, 'FORBIDDEN');
+  });
+});
+
+test('warehouse staff cannot save a delivery price', async () => {
+  await withServer(async (base) => {
+    const response = await post(base, '/admin/charge-rules', 'staff');
+    assert.equal(response.status, 403);
+  });
+});
+
+test('a reseller cannot record a tracking number', async () => {
+  await withServer(async (base) => {
+    const response = await post(base, '/fulfillment-requests/00000000-0000-4000-8000-000000000001/shipment', 'active');
+    assert.equal(response.status, 403);
+  });
+});
+
 test('warehouse staff cannot create a fulfillment request', async () => {
   await withServer(async (base) => {
     const response = await post(base, '/fulfillment-requests', 'staff');

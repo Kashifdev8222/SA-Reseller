@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { DeskNav } from '../components/DeskNav';
+import { Link } from 'react-router-dom';
+import { adminDeskLinks, DeskNav } from '../components/DeskNav';
 import { ApiError, apiFetch, fetchMe } from '../lib/api';
 
 type Warehouse = { id: string; name: string; code: string; isDefault: boolean };
@@ -17,12 +18,6 @@ type Balance = {
   allocated: number;
   available: number;
 };
-
-const links = [
-  { to: '/admin', label: 'Resellers', end: true },
-  { to: '/admin/catalog', label: 'Catalog' },
-  { to: '/admin/stock', label: 'Stock' },
-];
 
 export function AdminStockPage() {
   const queryClient = useQueryClient();
@@ -127,7 +122,12 @@ export function AdminStockPage() {
     <section className="mx-auto max-w-6xl px-4 py-12">
       <p className="text-sm tracking-[0.16em] text-pine uppercase">Warehouse</p>
       <h1 className="mt-2 text-5xl text-pine-deep">Stock</h1>
-      {me.data?.data.permissions.includes('admin.access') ? <DeskNav links={links} /> : null}
+      {me.data?.data.permissions.includes('admin.access') ? <DeskNav links={adminDeskLinks} /> : null}
+      {me.data?.data.permissions.includes('warehouse.access') ? (
+        <Link to="/warehouse/tracking" className="btn btn-ghost mt-4">
+          Tracking
+        </Link>
+      ) : null}
       {canWrite ? (
         <form
           className="mt-8 grid gap-3 rounded-3xl border border-line bg-white/70 p-5 md:grid-cols-[1fr_1fr_8rem_auto]"

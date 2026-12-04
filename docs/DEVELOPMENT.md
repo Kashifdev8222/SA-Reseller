@@ -1,6 +1,6 @@
 # Development plan
 
-Status: Phase 6 fulfillment requests are in the repository. Open decisions are still unset.
+Status: Phase 7 delivery prices, shipment records, and parcel slips are in the repository. Open decisions are still unset.
 
 ## Read this first
 

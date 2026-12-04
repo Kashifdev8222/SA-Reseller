@@ -3,18 +3,21 @@ import { Navigate, Route, Routes } from 'react-router-dom';
 import { SiteShell } from './components/SiteShell';
 import { useSession } from './lib/session';
 import { AdminCatalogPage } from './pages/AdminCatalogPage';
+import { AdminDeliveryPage } from './pages/AdminDeliveryPage';
 import { AdminDeskPage } from './pages/AdminDeskPage';
 import { AdminStockPage } from './pages/AdminStockPage';
 import { CatalogPage } from './pages/CatalogPage';
 import { HomePage } from './pages/HomePage';
 import { HowItWorksPage } from './pages/HowItWorksPage';
 import { InfoPage } from './pages/InfoPage';
+import { ParcelPage } from './pages/ParcelPage';
 import { ProductPage } from './pages/ProductPage';
 import { RegisterPage } from './pages/RegisterPage';
 import { ResellerDeskPage } from './pages/ResellerDeskPage';
 import { FulfillmentPage } from './pages/FulfillmentPage';
 import { ResellerOrdersPage } from './pages/ResellerOrdersPage';
 import { SignInPage } from './pages/SignInPage';
+import { WarehouseTrackingPage } from './pages/WarehouseTrackingPage';
 
 function RequireSession({ children }: { children: ReactNode }) {
   const { ready, session } = useSession();
@@ -64,6 +67,14 @@ export function App() {
           }
         />
         <Route
+          path="app/fulfillment/:id/parcel"
+          element={
+            <RequireSession>
+              <ParcelPage />
+            </RequireSession>
+          }
+        />
+        <Route
           path="admin"
           element={
             <RequireSession>
@@ -88,10 +99,26 @@ export function App() {
           }
         />
         <Route
+          path="admin/delivery"
+          element={
+            <RequireSession>
+              <AdminDeliveryPage />
+            </RequireSession>
+          }
+        />
+        <Route
           path="warehouse"
           element={
             <RequireSession>
               <AdminStockPage />
+            </RequireSession>
+          }
+        />
+        <Route
+          path="warehouse/tracking"
+          element={
+            <RequireSession>
+              <WarehouseTrackingPage />
             </RequireSession>
           }
         />

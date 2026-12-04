@@ -244,6 +244,54 @@ export const adjustmentSchema = z.object({
   reason: z.string().trim().min(1, 'A reason is required'),
 });
 
+export const courierWriteSchema = z.object({
+  name: z.string().trim().min(1),
+  code: z.string().trim().min(1).max(40),
+  isActive: z.boolean().default(true),
+  trackingUrlTemplate: z.string().trim().nullable().optional(),
+});
+
+export const shippingMethodWriteSchema = z.object({
+  name: z.string().trim().min(1),
+  code: z.string().trim().min(1).max(40),
+  courierId: z.string().uuid().nullable().optional(),
+  isActive: z.boolean().default(true),
+});
+
+export const shippingZoneWriteSchema = z.object({
+  name: z.string().trim().min(1),
+  countryCode: z.string().trim().length(2).default('GB'),
+  postalPattern: z.string().trim().nullable().optional(),
+});
+
+export const chargeDefinitionWriteSchema = z.object({
+  name: z.string().trim().min(1),
+  code: z.string().trim().min(1).max(40),
+  chargeType: z.enum(['delivery', 'failed_delivery']),
+  isActive: z.boolean().default(true),
+});
+
+export const chargeRuleWriteSchema = z.object({
+  chargeDefinitionId: z.string().uuid(),
+  amountMinor: z.number().int().nonnegative(),
+  calculation: z.enum(['flat', 'per_unit', 'per_kg']).default('flat'),
+  priority: z.number().int().default(0),
+  shippingMethodId: z.string().uuid().nullable().optional(),
+  shippingZoneId: z.string().uuid().nullable().optional(),
+  productId: z.string().uuid().nullable().optional(),
+  effectiveTo: z.string().datetime().nullable().optional(),
+});
+
+export const shipmentWriteSchema = z.object({
+  courierId: z.string().uuid().nullable().optional(),
+  shippingMethodId: z.string().uuid().nullable().optional(),
+  trackingNumber: z.string().trim().min(1).max(80),
+});
+
+export const shipmentEventSchema = z.object({
+  description: z.string().trim().min(1).max(500),
+});
+
 export const imageUploadSchema = z.object({
   contentType: z.enum(['image/jpeg', 'image/png', 'image/webp']),
   dataBase64: z.string().min(1).max(3_000_000),

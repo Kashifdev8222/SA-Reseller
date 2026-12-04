@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import type { z } from 'zod';
-import { DeskNav } from '../components/DeskNav';
+import { adminDeskLinks, DeskNav } from '../components/DeskNav';
 import { ApiError, apiFetch, fetchMe } from '../lib/api';
 import { zodFormResolver } from '../lib/form';
 
@@ -48,13 +48,7 @@ export function AdminDeskPage() {
     <section className="mx-auto max-w-5xl px-4 py-16">
       <p className="text-sm tracking-[0.16em] text-pine uppercase">Admin</p>
       <h1 className="mt-2 text-5xl text-pine-deep">Resellers and staff</h1>
-      <DeskNav
-        links={[
-          { to: '/admin', label: 'Resellers', end: true },
-          { to: '/admin/catalog', label: 'Catalog' },
-          { to: '/admin/stock', label: 'Stock' },
-        ]}
-      />
+      <DeskNav links={adminDeskLinks} />
       {canReview ? (
         <div className="mt-8 overflow-x-auto">
           <table className="w-full text-left text-sm">

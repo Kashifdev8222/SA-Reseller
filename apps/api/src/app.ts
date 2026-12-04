@@ -11,6 +11,7 @@ import { fulfillmentRouter } from './modules/fulfillment/routes.js';
 import { healthRouter } from './modules/health/routes.js';
 import { identityRouter } from './modules/identity/routes.js';
 import { inventoryRouter } from './modules/inventory/routes.js';
+import { shippingRouter } from './modules/shipping/routes.js';
 import { tradingRouter } from './modules/trading/routes.js';
 
 export type AppOptions = {
@@ -35,6 +36,7 @@ export function createApp(env: ApiEnv, options: AppOptions = {}) {
   app.use('/api/v1', inventoryRouter(env, options.resolveActor));
   app.use('/api/v1', tradingRouter(env, options.resolveActor));
   app.use('/api/v1', fulfillmentRouter(env, options.resolveActor));
+  app.use('/api/v1', shippingRouter(env, options.resolveActor));
   app.use(errorMiddleware);
 
   if (existsSync(webDist)) {
