@@ -279,7 +279,7 @@ Each later phase is done only when its rows above are implemented, tested, and d
 | BD-13 | Decided | For a quantity, the estimate is (suggested retail per unit − wholesale per unit) × quantity − that quantity’s delivery quote, subtracted once. It excludes packing and failed-delivery charges |
 | BD-05 | Decided | Fulfillment uses a paid allocation only. A reservation must be purchased, and that purchase must be paid in full online, before allocation |
 | BD-06 | Decided | No storage feature, storage fee, or storage-duration tracking. Purchased units simply remain warehouse stock until fulfilled or otherwise released through a stock action |
-| BD-07 | Decided | The reseller pays the full wholesale price online before purchase confirmation and stock allocation. The payment provider is not yet chosen |
+| BD-07 | Temporary | The reseller pays the full wholesale price online before purchase confirmation and stock allocation. The provider is Stripe until tonight's confirmation |
 | BD-08 | Decided | SA Reseller does not collect the end customer’s payment and has no COD feature. The reseller’s own collection method, including COD they arrange themselves, stays outside the platform |
 | BD-09 | Decided for failed delivery | The reseller pays a failed-delivery charge when an admin rule matches. If no rule matches, the failure is recorded and no fee is invented. Product returns, restock, and wholesale refunds are not decided |
 | BD-10 | Open | Cancellation and partial fulfillment. Recommendation: the reseller can cancel a reservation, an unpaid purchase, and a fulfillment that has not reached Picking. No partial fulfillment in v1 |
@@ -287,7 +287,7 @@ Each later phase is done only when its rows above are implemented, tested, and d
 | BD-12 | Open | Reseller discounts. Recommendation: no automatic tiers. Staff may add an authorized adjustment with a reason |
 | BD-14 | Open | Several allocation lines may go to one recipient. Recommendation: purchase and fulfillment stay two steps |
 | BD-15 | Decided | Direct-to-customer parcels show the reseller logo, brand name, and branding details, plus the reseller order reference. They hide wholesale price and internal warehouse detail |
-| BD-16 | Open | Couriers at launch. Recommendation: admin-defined couriers and methods, with staff entering the tracking number |
+| BD-16 | Temporary | UK tracked with Royal Mail is available. No delivery price is stored. Staff still enter the tracking number. Confirm or change the method tonight |
 | BD-17 | Open | Notifications at launch. Recommendation: in-app only |
 | BD-18 | Open | How long recipient personal data is kept. Recommendation: for the life of the fulfillment and invoice, until you set a shorter period |
 | BD-19 | Open | Warehouse commercial visibility. Recommendation: product, quantity, packing notes, and destination only. No wholesale price or payment status |
@@ -296,7 +296,7 @@ Each later phase is done only when its rows above are implemented, tested, and d
 | BD-22 | Open | Backorders. Recommendation: not allowed |
 | BD-23 | Open | Low stock. Recommendation: an admin threshold that warns on the dashboard and does not change what can be bought |
 | BD-24 | Open | Multiple roles on one user. Recommendation: one role per person in v1 |
-| BD-25 | Open | How long a pending wholesale checkout holds stock. Recommendation: 30 minutes. The hold, its release, and its conversion are specified. The duration is not |
+| BD-25 | Temporary | A pending wholesale checkout holds stock for 30 minutes. Confirm or change the length tonight |
 
 Open rows are recommendations, not rules. Phase 1 is complete. Later phases still leave these rows unset.
 

@@ -288,6 +288,24 @@ export const shipmentWriteSchema = z.object({
   trackingNumber: z.string().trim().min(1).max(80),
 });
 
+export const checkoutSchema = z.object({
+  purchaseId: z.string().uuid(),
+});
+
+export const staffAdjustmentSchema = z
+  .object({
+    purchaseId: z.string().uuid().optional(),
+    fulfillmentRequestId: z.string().uuid().optional(),
+    amountMinor: z.number().int().refine((value) => value !== 0, 'Enter an amount other than zero'),
+    reason: z.string().trim().min(1, 'A reason is required'),
+  })
+  .superRefine((value, ctx) => {
+    const links = Number(Boolean(value.purchaseId)) + Number(Boolean(value.fulfillmentRequestId));
+    if (links !== 1) {
+      ctx.addIssue({ code: 'custom', message: 'Choose a purchase or a fulfillment request' });
+    }
+  });
+
 export const shipmentEventSchema = z.object({
   description: z.string().trim().min(1).max(500),
 });

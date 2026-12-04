@@ -58,14 +58,28 @@ export function ProductPage() {
   });
   const purchase = useMutation({
     mutationFn: () =>
-      apiFetch('/purchases', {
+      apiFetch<{ data: { id: string } }>('/purchases', {
         method: 'POST',
         headers: { 'Idempotency-Key': crypto.randomUUID() },
         body: JSON.stringify({ variantId: variant?.id, quantity }),
       }),
-    onSuccess: () => {
-      setNotice('Purchase recorded as awaiting payment. Stock is not allocated until online payment is verified, and that provider is not connected yet.');
-      queryClient.invalidateQueries({ queryKey: ['purchases'] });
+    onSuccess: async (result) => {
+      const purchaseId = result.data.id;
+      try {
+        const checkout = await apiFetch<{ data: { url: string } }>('/payments/checkout', {
+          method: 'POST',
+          headers: { 'Idempotency-Key': crypto.randomUUID() },
+          body: JSON.stringify({ purchaseId }),
+        });
+        window.location.assign(checkout.data.url);
+      } catch (error) {
+        setNotice(
+          error instanceof ApiError
+            ? `${error.message} The purchase is saved. Open Reservations and use Pay with Stripe.`
+            : 'The purchase is saved. Open Reservations and use Pay with Stripe.',
+        );
+        queryClient.invalidateQueries({ queryKey: ['purchases'] });
+      }
     },
   });
 
@@ -158,7 +172,7 @@ export function ProductPage() {
             ) : null}
             {canTrade ? (
               <p className="mt-4 text-sm leading-relaxed text-ink/65">
-                A reservation holds stock for 72 hours and takes no payment. A purchase stays unconfirmed until the full wholesale amount is paid online. The payment provider is not connected yet, so checkout cannot allocate stock. Fulfillment can send only stock that has already been paid for.
+                A reservation holds stock for 72 hours and takes no payment. Purchase opens Stripe for the full wholesale amount and holds that stock for 30 minutes. UK tracked is the delivery method. An admin still enters the delivery price before a parcel can be confirmed.
               </p>
             ) : null}
           </div>

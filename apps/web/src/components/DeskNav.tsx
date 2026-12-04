@@ -5,12 +5,14 @@ export const adminDeskLinks = [
   { to: '/admin/catalog', label: 'Catalog' },
   { to: '/admin/stock', label: 'Stock' },
   { to: '/admin/delivery', label: 'Delivery' },
+  { to: '/admin/adjustments', label: 'Adjustments' },
 ];
 
 export const resellerDeskLinks = [
   { to: '/app', label: 'Profile', end: true },
   { to: '/app/orders', label: 'Reservations' },
   { to: '/app/fulfillment', label: 'Fulfillment' },
+  { to: '/app/statement', label: 'Statement' },
 ];
 
 export function DeskNav({ links }: { links: { to: string; label: string; end?: boolean }[] }) {

@@ -82,7 +82,7 @@ export function ResellerDeskPage() {
       <p className="mt-4 leading-relaxed text-ink/75">
         {tradingClosed
           ? `This account is ${status}. You can keep your profile up to date. Reserving, purchasing, and fulfillment stay closed until the account is active.`
-          : 'Your account is active. Open the catalog to reserve stock for 72 hours or record a purchase. Payment is not connected yet, so a purchase is not allocated and there is no paid stock to send.'}
+          : 'Your account is active. Reserve stock for 72 hours, or purchase and pay the full wholesale amount with Stripe. UK tracked is available once an admin saves a delivery price.'}
       </p>
       <DeskNav links={[...resellerDeskLinks, { to: '/catalog', label: 'Catalog' }]} />
       <form className="mt-8 grid gap-4" onSubmit={form.handleSubmit((values) => save.mutate(values))}>

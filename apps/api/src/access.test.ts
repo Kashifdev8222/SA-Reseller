@@ -13,6 +13,8 @@ const env: ApiEnv = {
   supabaseUrl: null,
   supabaseServiceRoleKey: null,
   databaseUrl: null,
+  stripeSecretKey: null,
+  stripeWebhookSecret: null,
 };
 
 const resellerPermissions = [
@@ -156,6 +158,22 @@ test('a reseller cannot record a tracking number', async () => {
 test('warehouse staff cannot create a fulfillment request', async () => {
   await withServer(async (base) => {
     const response = await post(base, '/fulfillment-requests', 'staff');
+    assert.equal(response.status, 403);
+  });
+});
+
+test('a provider event cannot allocate while payment is not configured', async () => {
+  await withServer(async (base) => {
+    const response = await post(base, '/payments/provider-events');
+    const body = await response.json();
+    assert.equal(response.status, 409);
+    assert.equal(body.error.code, 'NOT_CONFIGURED');
+  });
+});
+
+test('a reseller cannot record a staff adjustment', async () => {
+  await withServer(async (base) => {
+    const response = await post(base, '/admin/adjustments', 'active');
     assert.equal(response.status, 403);
   });
 });

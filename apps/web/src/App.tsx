@@ -2,6 +2,7 @@ import { type ReactNode } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { SiteShell } from './components/SiteShell';
 import { useSession } from './lib/session';
+import { AdminAdjustmentsPage } from './pages/AdminAdjustmentsPage';
 import { AdminCatalogPage } from './pages/AdminCatalogPage';
 import { AdminDeliveryPage } from './pages/AdminDeliveryPage';
 import { AdminDeskPage } from './pages/AdminDeskPage';
@@ -17,6 +18,7 @@ import { ResellerDeskPage } from './pages/ResellerDeskPage';
 import { FulfillmentPage } from './pages/FulfillmentPage';
 import { ResellerOrdersPage } from './pages/ResellerOrdersPage';
 import { SignInPage } from './pages/SignInPage';
+import { StatementPage } from './pages/StatementPage';
 import { WarehouseTrackingPage } from './pages/WarehouseTrackingPage';
 
 function RequireSession({ children }: { children: ReactNode }) {
@@ -59,6 +61,14 @@ export function App() {
           }
         />
         <Route
+          path="app/statement"
+          element={
+            <RequireSession>
+              <StatementPage />
+            </RequireSession>
+          }
+        />
+        <Route
           path="app/fulfillment"
           element={
             <RequireSession>
@@ -95,6 +105,14 @@ export function App() {
           element={
             <RequireSession>
               <AdminStockPage />
+            </RequireSession>
+          }
+        />
+        <Route
+          path="admin/adjustments"
+          element={
+            <RequireSession>
+              <AdminAdjustmentsPage />
             </RequireSession>
           }
         />

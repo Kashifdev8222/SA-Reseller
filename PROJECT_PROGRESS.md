@@ -2,7 +2,7 @@
 
 Last updated: 4 December 2026.
 
-Current phase: **Phase 7 is implemented locally.** An admin can save a delivery method and a delivery price, including an explicit £0. If no price is saved, a fulfillment request still cannot be confirmed. A parcel slip shows the reseller brand for a customer delivery and hides the wholesale price. Staff can record a tracking number. That record does not dispatch stock. Checkout is still closed, so there is still no paid stock to send.
+Current phase: **Stripe checkout is wired, with a 30-minute hold and UK tracked delivery.** No delivery price is stored. Stripe keys stay off the site until they are added on Render. Confirm or change the provider, the hold, and the courier tonight.
 
 ## Business model on record
 
@@ -20,7 +20,7 @@ SA Reseller supplies the catalog, warehouse, packing, and delivery. A reseller r
 | 5 | Reseller dashboard, reservations, purchases | Built. Reservations hold stock for 72 hours. Purchases stay awaiting payment and do not allocate |
 | 6 | Fulfillment requests | Built. A request commits the whole remaining paid allocation, stores the recipient, and stores the delivery quote that was shown. Partials are rejected. No customer user is created |
 | 7 | Delivery prices, shipment record, parcel | Built. Admin saves delivery and failed-delivery prices. A missing price stays `NOT_CONFIGURED`. £0 is free only when saved. The parcel omits wholesale price. Tracking does not dispatch stock |
-| 8 | Payments and invoices | Not started |
+| 8 | Wholesale payment, invoices, adjustments | Built. Stripe Checkout holds stock for 30 minutes and allocates only after a verified full payment. UK tracked is available. A delivery price is still entered by an admin |
 | 9 | Warehouse operations | Not started |
 | 10 | Notifications and reporting | Not started |
 | 11 | Testing and security | Not started |
@@ -84,6 +84,22 @@ Checked: parcel content is covered by a unit test. A reseller and a warehouse ac
 
 Not in this phase: paying for wholesale stock, moving a request through picking and dispatch, and charging a failed delivery. Those stay later.
 
+## Phase 8
+
+Shipped:
+
+- The database confirms a purchase only when a verified payment matches the full wholesale total and the checkout hold is still active. That writes the allocation, a product invoice with VAT at 0, and the reseller ledger.
+- A captured payment after the hold has ended does not allocate. It stores a refund in `required`. An authorization that was not captured is voided and stores no refund.
+- Repeating the same provider reference does not allocate twice.
+- A delivery quote already saved on a fulfillment request stays unpaid when the wholesale payment succeeds.
+- Admin → Adjustments records a signed amount and a reason on a purchase or a fulfillment request. The invoice line is an adjustment. It does not confirm payment and it is not a packing charge.
+- Reseller → Statement lists invoices, payments, and the ledger. It is empty until a verified payment exists.
+- `POST /payments/checkout` opens Stripe after the 30-minute hold is saved. Without the Stripe secret key it stays `NOT_CONFIGURED` and holds nothing.
+- Stripe’s signed webhook allocates a paid checkout, refunds a payment that arrives after the hold, and releases stock when checkout expires or fails.
+- UK tracked (Royal Mail) is available. No delivery price is stored.
+
+Checked: the payment rules are covered by a database test. A checkout hold moves stock and a release puts it back. A reseller cannot record a staff adjustment. An unsigned provider event cannot allocate.
+
 ## Next
 
-Phase 8 is online wholesale payment. It stays closed until a payment provider and a hold duration are chosen. Do not invent either.
+Phase 9 is the warehouse queue, the status changes, dispatch, and failed-delivery charging. Add the Stripe secret and webhook secret on Render, then save a delivery price in Admin before a parcel can be confirmed. Confirm the provider, the 30-minute hold, and UK tracked tonight.

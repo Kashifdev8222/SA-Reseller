@@ -1,6 +1,7 @@
 import { formatPence } from '@sa/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link } from 'react-router-dom';
+import { useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { DeskNav, resellerDeskLinks } from '../components/DeskNav';
 import { ApiError, apiFetch, fetchMe } from '../lib/api';
 
@@ -33,6 +34,9 @@ function when(value: string) {
 
 export function ResellerOrdersPage() {
   const queryClient = useQueryClient();
+  const [params] = useSearchParams();
+  const payment = params.get('payment');
+  const [checkoutNotice, setCheckoutNotice] = useState('');
   const me = useQuery({ queryKey: ['me'], queryFn: fetchMe });
   const active = me.data?.data.reseller?.status === 'active';
   const reservations = useQuery({
@@ -46,14 +50,35 @@ export function ResellerOrdersPage() {
     enabled: me.data?.data.permissions.includes('purchase.read') ?? false,
   });
   const buy = useMutation({
-    mutationFn: (row: Reservation) =>
-      apiFetch('/purchases', {
+        mutationFn: (row: Reservation) =>
+      apiFetch<{ data: { id: string } }>('/purchases', {
         method: 'POST',
         headers: { 'Idempotency-Key': crypto.randomUUID() },
         body: JSON.stringify({ variantId: row.variantId, quantity: row.quantity, reservationId: row.id }),
       }),
-    onSuccess: () => {
+    onSuccess: async (result) => {
       queryClient.invalidateQueries({ queryKey: ['purchases'] });
+      try {
+        const checkout = await apiFetch<{ data: { url: string } }>('/payments/checkout', {
+          method: 'POST',
+          headers: { 'Idempotency-Key': crypto.randomUUID() },
+          body: JSON.stringify({ purchaseId: result.data.id }),
+        });
+        window.location.assign(checkout.data.url);
+      } catch (error) {
+        setCheckoutNotice(error instanceof ApiError ? error.message : 'Stripe checkout could not be opened.');
+      }
+    },
+  });
+  const pay = useMutation({
+    mutationFn: (purchaseId: string) =>
+      apiFetch<{ data: { url: string } }>('/payments/checkout', {
+        method: 'POST',
+        headers: { 'Idempotency-Key': crypto.randomUUID() },
+        body: JSON.stringify({ purchaseId }),
+      }),
+    onSuccess: (result) => {
+      window.location.assign(result.data.url);
     },
   });
   const cancel = useMutation({
@@ -77,7 +102,7 @@ export function ResellerOrdersPage() {
         </p>
       ) : (
         <p className="mt-6 max-w-2xl text-ink/75">
-          Reservations last 72 hours. Purchases stay awaiting payment until the full wholesale amount is paid online. That payment provider is not connected yet, so nothing here is allocated.
+          Reservations last 72 hours. Pay the full wholesale amount with Stripe. That holds the stock for 30 minutes. UK tracked is the delivery method. An admin still enters the delivery price before a parcel can be confirmed.
         </p>
       )}
 
@@ -108,7 +133,9 @@ export function ResellerOrdersPage() {
         {reservations.data?.data.length === 0 ? <p className="text-ink/70">No reservations yet.</p> : null}
         {cancel.isError ? <p className="text-sm text-clay">{cancel.error instanceof ApiError ? cancel.error.message : 'Cancel failed'}</p> : null}
         {buy.isError ? <p className="text-sm text-clay">{buy.error instanceof ApiError ? buy.error.message : 'Purchase failed'}</p> : null}
-        {buy.isSuccess ? <p className="text-sm text-pine">Purchase saved as awaiting payment. Stock stays reserved until checkout, and checkout is not connected yet.</p> : null}
+        {checkoutNotice ? <p className="text-sm text-clay">{checkoutNotice}</p> : null}
+        {payment === 'paid' ? <p className="text-sm text-pine">If Stripe took the payment, refresh this page in a moment. The purchase confirms when that notification arrives.</p> : null}
+        {payment === 'cancelled' ? <p className="text-sm text-ink/75">Checkout was cancelled. You can pay again while the 30 minute hold is still active.</p> : null}
       </div>
 
       <h2 className="mt-10 text-3xl">Purchases</h2>
@@ -119,9 +146,15 @@ export function ResellerOrdersPage() {
             <p className="text-sm text-ink/65">
               {row.quantity} · {formatPence(row.grossMinor)} · {row.status.replaceAll('_', ' ')} · {when(row.createdAt)}
             </p>
+            {row.status === 'awaiting_payment' ? (
+              <button className="btn mt-3 px-4 py-2 text-sm" type="button" disabled={pay.isPending} onClick={() => pay.mutate(row.id)}>
+                Pay with Stripe
+              </button>
+            ) : null}
           </article>
         ))}
         {purchases.data?.data.length === 0 ? <p className="text-ink/70">No purchases yet.</p> : null}
+        {pay.isError ? <p className="text-sm text-clay">{pay.error instanceof ApiError ? pay.error.message : 'Stripe checkout could not be opened.'}</p> : null}
       </div>
       <Link to="/catalog" className="btn mt-8">
         Back to the catalog

@@ -241,7 +241,7 @@ export function FulfillmentPage() {
             ))}
             {allocations.isSuccess && ready.length === 0 ? (
               <p className="text-ink/70">
-                There is no paid stock to send. Checkout cannot allocate a purchase until a payment provider is connected.
+                There is no paid stock to send. Pay a purchase with Stripe first. A parcel also needs a delivery price saved in Admin.
               </p>
             ) : null}
           </div>

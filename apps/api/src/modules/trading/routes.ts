@@ -1,4 +1,4 @@
-import { purchaseCreateSchema, reservationCreateSchema } from '@sa/contracts';
+import { checkoutSchema, purchaseCreateSchema, reservationCreateSchema } from '@sa/contracts';
 import { Router } from 'express';
 import type { ApiEnv } from '../../lib/env.js';
 import { beginIdempotency, finishIdempotency } from '../../lib/idempotency.js';
@@ -14,6 +14,7 @@ import {
   type AuthResolver,
 } from '../../middleware/access.js';
 import { AppError } from '../../middleware/error.js';
+import { openStripeCheckout } from '../finance/stripe.js';
 
 export function tradingRouter(env: ApiEnv, resolveActor?: AuthResolver) {
   const router = Router();
@@ -151,12 +152,46 @@ export function tradingRouter(env: ApiEnv, resolveActor?: AuthResolver) {
     auth,
     requirePermission('payment.checkout'),
     requireTradingReseller,
-    asyncRoute(async () => {
-      throw new AppError(
-        409,
-        'NOT_CONFIGURED',
-        'Online payment is not configured, so checkout cannot hold or allocate stock.',
-      );
+    asyncRoute(async (req, res) => {
+      if (!env.stripeSecretKey) {
+        throw new AppError(
+          409,
+          'NOT_CONFIGURED',
+          'Stripe is not configured yet. Add the Stripe secret key, then checkout can hold stock.',
+        );
+      }
+      const actor = res.locals.actor as Actor;
+      const body = checkoutSchema.parse(req.body);
+      const prior = await beginIdempotency(env, req, actor.profileId, body);
+      if (prior.replay) {
+        res.status(prior.status).json(prior.replay);
+        return;
+      }
+      const supabase = getServiceClient(env);
+      const { data, error } = await supabase.rpc('start_wholesale_checkout', {
+        p_reseller_profile_id: actor.reseller!.id,
+        p_purchase_id: body.purchaseId,
+      });
+      if (error) throwRpc(error);
+      const started = data as { grossMinor: number; expiresAt: string } | null;
+      if (!started || !Number.isInteger(Number(started.grossMinor))) {
+        throw new AppError(409, 'CONFLICT', 'Checkout could not be started.');
+      }
+      let url: string | null = null;
+      try {
+        url = await openStripeCheckout(env, body.purchaseId, Number(started.grossMinor));
+      } catch {
+        url = null;
+      }
+      if (!url) {
+        await supabase.rpc('release_wholesale_checkout', {
+          p_purchase_id: body.purchaseId,
+          p_reason: 'cancelled',
+        });
+        throw new AppError(409, 'CONFLICT', 'Stripe checkout could not be opened, so the stock hold was released.');
+      }
+      const payload = { data: { url, expiresAt: started.expiresAt, purchaseId: body.purchaseId } };
+      await finishIdempotency(env, req, actor.profileId, prior.key, prior.requestHash, 201, payload, res);
     }),
   );
 

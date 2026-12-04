@@ -1,6 +1,6 @@
 # Development plan
 
-Status: Phase 7 delivery prices, shipment records, and parcel slips are in the repository. Open decisions are still unset.
+Status: Stripe is the temporary wholesale payment provider, the checkout hold is 30 minutes, and UK tracked is the delivery method. No delivery price is stored. Confirm or change these tonight.
 
 ## Read this first
 
@@ -17,7 +17,7 @@ When a later phase changes behaviour, update the matching document in the same c
 
 Development started from the confirmed decisions. Open rows in `docs/REQUIREMENTS.md` are still open. A reply of “approve all recommendations” accepts every recommendation in that table. Name any BD id you want handled differently.
 
-Do not invent a VAT rate, VAT registration, a price-entry mode, a checkout-hold length, a delivery price, or a payment provider. Already decided: United Kingdom, GBP pence with symbol `£`, English (UK) formatting, 72-hour reservations with automatic release, online payment of the full wholesale price before allocation, no storage feature, no packing charge, admin-configured delivery including an explicit free amount, reseller branding on direct-to-customer parcels, reseller-paid failed-delivery charges, and no end-customer payment collection.
+Do not invent a VAT rate, VAT registration, a price-entry mode, or a delivery price. Stripe, a 30-minute checkout hold, and the UK tracked method are temporary until they are confirmed. Already decided: United Kingdom, GBP pence with symbol `£`, English (UK) formatting, 72-hour reservations with automatic release, online payment of the full wholesale price before allocation, no storage feature, no packing charge, admin-configured delivery including an explicit free amount, reseller branding on direct-to-customer parcels, reseller-paid failed-delivery charges, and no end-customer payment collection.
 
 ## Phase plan
 

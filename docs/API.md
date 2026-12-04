@@ -142,7 +142,7 @@ Reseller allocation read:
 | POST | `/reservations/:id/cancel` | owner or admin | Releases the remaining hold |
 | GET | `/purchases` | `purchase.read` | |
 | POST | `/purchases` | `purchase.create` | Direct purchase or purchase from a reservation. Does not hold stock and does not allocate |
-| POST | `/payments/checkout` | `payment.checkout` | In one transaction, creates the payment hold for a direct purchase or moves a live reservation into that hold, then returns the provider handoff. Rejects an expired reservation before any provider call |
+| POST | `/payments/checkout` | `payment.checkout` | Holds stock for 30 minutes, then returns a Stripe Checkout URL. Without the Stripe secret key it returns `NOT_CONFIGURED` and holds nothing. An expired reservation is rejected before Stripe is called |
 | GET | `/purchases/:id` | `purchase.read` | |
 | POST | `/purchases/:id/cancel` | owner, if BD-10 allows the status | Before payment, releases the payment hold. A live reservation receives the quantity back |
 
@@ -189,7 +189,7 @@ Provider result:
 
 | Method | Path | Permission | Notes |
 | --- | --- | --- | --- |
-| POST | `/payments/provider-events` | provider signature | Verifies the event. Full payment converts an active hold into an allocation. If the hold is gone, it does not allocate. Captured funds create a refund in `required`. An uncaptured authorization is voided |
+| POST | `/payments/provider-events` | Stripe signature | Verifies the raw Stripe body. A paid Checkout session converts an active hold into an allocation. If the hold is gone, captured funds are refunded and stock is not allocated. A failed or expired session releases the hold |
 | POST | `/admin/adjustments` | `payment.refund` | Signed pence amount, reason, and either a purchase or a fulfillment. Not a charge rule and not a packing charge |
 
 Staff cannot confirm a purchase through a mark-paid action. `payment.record` is not a permission.
@@ -221,7 +221,7 @@ Deleting a rule that is referenced by a snapshot is rejected. Staff deactivate i
 | POST | `/admin/refunds` | `payment.refund` | Unused until a returns and refund policy is decided |
 | GET, POST | `/returns` | `returns.manage` or owning reseller if policy allows | |
 
-Reseller “pay” starts an online checkout for the full wholesale total. The document does not name the provider. Declaring a bank transfer does not confirm the purchase.
+Reseller “pay” opens Stripe Checkout for the full wholesale total in GBP. Declaring a bank transfer does not confirm the purchase. The Stripe secret and webhook secret stay on the server.
 
 ## Notifications, settings, reports, audit
 

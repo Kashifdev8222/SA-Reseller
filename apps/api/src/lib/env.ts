@@ -7,6 +7,8 @@ const envSchema = z.object({
   SUPABASE_URL: z.string().url().optional().or(z.literal('')),
   SUPABASE_SERVICE_ROLE_KEY: z.string().optional().or(z.literal('')),
   DATABASE_URL: z.string().optional().or(z.literal('')),
+  STRIPE_SECRET_KEY: z.string().optional().or(z.literal('')),
+  STRIPE_WEBHOOK_SECRET: z.string().optional().or(z.literal('')),
 });
 
 export type ApiEnv = {
@@ -16,6 +18,8 @@ export type ApiEnv = {
   supabaseUrl: string | null;
   supabaseServiceRoleKey: string | null;
   databaseUrl: string | null;
+  stripeSecretKey: string | null;
+  stripeWebhookSecret: string | null;
 };
 
 export function loadEnv(source: NodeJS.ProcessEnv = process.env): ApiEnv {
@@ -23,6 +27,8 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): ApiEnv {
   const supabaseUrl = parsed.SUPABASE_URL?.trim() || null;
   const supabaseServiceRoleKey = parsed.SUPABASE_SERVICE_ROLE_KEY?.trim() || null;
   const databaseUrl = parsed.DATABASE_URL?.trim() || null;
+  const stripeSecretKey = parsed.STRIPE_SECRET_KEY?.trim() || null;
+  const stripeWebhookSecret = parsed.STRIPE_WEBHOOK_SECRET?.trim() || null;
 
   if (parsed.NODE_ENV === 'production' && (!supabaseUrl || !supabaseServiceRoleKey)) {
     throw new Error('SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are required in production');
@@ -37,5 +43,7 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): ApiEnv {
     supabaseUrl,
     supabaseServiceRoleKey,
     databaseUrl,
+    stripeSecretKey,
+    stripeWebhookSecret,
   };
 }

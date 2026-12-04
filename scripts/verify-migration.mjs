@@ -48,7 +48,12 @@ if (rules.rows[0].count !== 0) throw new Error('A delivery price was seeded');
 const hold = await db.query(
   "SELECT value FROM platform_settings WHERE key = 'checkout_hold_minutes'",
 );
-if (hold.rows[0].value !== null) throw new Error('Checkout hold duration was seeded');
+if (Number(hold.rows[0].value) !== 30) throw new Error('Checkout hold should be the temporary 30 minutes');
+
+const method = await db.query(
+  "SELECT count(*)::int AS count FROM shipping_methods WHERE code = 'uk-tracked' AND is_active",
+);
+if (method.rows[0].count !== 1) throw new Error('UK tracked delivery method was not seeded');
 
 const perms = await db.query('SELECT count(*)::int AS count FROM permissions');
 if (perms.rows[0].count !== 28) throw new Error(`Expected 28 permissions, got ${perms.rows[0].count}`);
