@@ -164,6 +164,31 @@ export const purchaseCreateSchema = z.object({
   reservationId: z.string().uuid().optional(),
 });
 
+export const productPatchSchema = z.object({
+  name: z.string().trim().min(1).optional(),
+  description: z.string().trim().optional(),
+  categoryId: z.string().uuid().nullable().optional(),
+  brandId: z.string().uuid().nullable().optional(),
+  packingNotes: z.string().trim().nullable().optional(),
+  status: z.enum(['draft', 'active', 'archived']).optional(),
+  variantId: z.string().uuid().optional(),
+  wholesalePriceMinor: z.number().int().nonnegative().optional(),
+  suggestedRetailMinor: z.number().int().nonnegative().nullable().optional(),
+});
+
+export const adjustmentSchema = z.object({
+  warehouseId: z.string().uuid(),
+  variantId: z.string().uuid(),
+  quantityDelta: z.number().int().refine((value) => value !== 0, 'Enter a quantity other than zero'),
+  reason: z.string().trim().min(1, 'A reason is required'),
+});
+
+export const imageUploadSchema = z.object({
+  contentType: z.enum(['image/jpeg', 'image/png', 'image/webp']),
+  dataBase64: z.string().min(1).max(3_000_000),
+  alt: z.string().trim().optional(),
+});
+
 export type MeResponse = z.infer<typeof meResponseSchema>;
 export type ResellerProfileInput = z.infer<typeof resellerProfileSchema>;
 export type RegisterFormInput = z.infer<typeof registerFormSchema>;

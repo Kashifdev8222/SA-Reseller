@@ -137,6 +137,15 @@ test('a warehouse token is rejected by the staff invitation route', async () => 
   });
 });
 
+test('a stock adjustment without a reason is rejected', async () => {
+  await withServer(async (base) => {
+    const response = await post(base, '/inventory/adjustments', 'staff');
+    const body = await response.json();
+    assert.equal(response.status, 400);
+    assert.equal(body.error.code, 'VALIDATION_ERROR');
+  });
+});
+
 test('a missing token is unauthenticated', async () => {
   await withServer(async (base) => {
     const response = await post(base, '/reservations');

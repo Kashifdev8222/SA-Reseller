@@ -2,7 +2,7 @@
 
 Last updated: 3 December 2026.
 
-Current phase: **Phases 3 to 5 are in the repository and need a push to reach the live site.** The public catalog, admin catalog and stock tools, 72-hour reservations, and unpaid purchases are built. Checkout stays closed because the payment provider and the checkout-hold duration are not chosen. Fulfillment is not open yet. VAT registration, price-entry mode, and delivery prices remain unset.
+Current phase: **Phases 3 to 5 are implemented and need a push to reach the live site.** The public catalog is a shop: search, category, brand, price, and stock filters, with product photos. Admin can edit or archive a product, replace its photo, receive stock, correct stock with a reason, and read the ledger. Reservations last 72 hours and a job releases whatever is still reserved. Purchases stay awaiting payment. Checkout cannot hold stock until a payment provider and a hold duration are chosen. Fulfillment is not open yet.
 
 ## Business model on record
 

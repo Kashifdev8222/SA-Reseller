@@ -1,25 +1,8 @@
-import { formatPence } from '@sa/contracts';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { ProductPhoto } from '../components/ProductPhoto';
+import { ProductCard, type ShopCard } from '../components/ProductCard';
 import { apiFetch } from '../lib/api';
-
-type CatalogCard = {
-  id: string;
-  name: string;
-  slug: string;
-  description: string;
-  categoryName: string | null;
-  categorySlug: string | null;
-  brandName: string | null;
-  brandSlug: string | null;
-  suggestedRetailMinor: number | null;
-  inStock: boolean;
-  imagePath: string | null;
-  wholesaleFromMinor?: number;
-  availableQuantity?: number;
-};
 
 type Named = { id: string; name: string; slug: string };
 
@@ -27,10 +10,14 @@ export function CatalogPage() {
   const { categorySlug = '' } = useParams();
   const [params, setParams] = useSearchParams();
   const [draft, setDraft] = useState(params.get('q') ?? '');
+  const [minPounds, setMinPounds] = useState(params.get('min') ?? '');
+  const [maxPounds, setMaxPounds] = useState(params.get('max') ?? '');
   const q = params.get('q') ?? '';
   const brand = params.get('brand') ?? '';
   const sort = params.get('sort') ?? 'newest';
   const inStock = params.get('inStock') ?? '';
+  const min = params.get('min') ?? '';
+  const max = params.get('max') ?? '';
 
   const categories = useQuery({
     queryKey: ['categories'],
@@ -41,7 +28,7 @@ export function CatalogPage() {
     queryFn: () => apiFetch<{ data: Named[] }>('/catalog/brands'),
   });
   const products = useQuery({
-    queryKey: ['catalog', categorySlug, q, brand, sort, inStock],
+    queryKey: ['catalog', categorySlug, q, brand, sort, inStock, min, max],
     queryFn: () => {
       const search = new URLSearchParams();
       if (categorySlug) search.set('category', categorySlug);
@@ -49,8 +36,10 @@ export function CatalogPage() {
       if (brand) search.set('brand', brand);
       if (sort) search.set('sort', sort);
       if (inStock) search.set('inStock', inStock);
+      if (min) search.set('minPrice', String(Math.round(Number(min) * 100)));
+      if (max) search.set('maxPrice', String(Math.round(Number(max) * 100)));
       search.set('limit', '24');
-      return apiFetch<{ data: CatalogCard[]; total: number }>(`/catalog/products?${search.toString()}`);
+      return apiFetch<{ data: ShopCard[]; total: number }>(`/catalog/products?${search.toString()}`);
     },
   });
 
@@ -63,97 +52,95 @@ export function CatalogPage() {
     setParams(merged);
   }
 
-  const title = categories.data?.data.find((category) => category.slug === categorySlug)?.name ?? 'Catalog';
+  const title = categories.data?.data.find((category) => category.slug === categorySlug)?.name ?? 'All products';
+  const total = products.data?.total ?? products.data?.data.length ?? 0;
 
   return (
-    <section className="mx-auto max-w-6xl px-4 py-12">
-      <p className="text-sm tracking-[0.16em] text-pine uppercase">Wholesale catalog</p>
-      <div className="mt-2 flex flex-wrap items-end justify-between gap-4">
-        <h1 className="text-4xl text-pine-deep">{title}</h1>
-        <p className="max-w-sm text-sm leading-relaxed text-ink/70">
-          Guests see a suggested retail price and whether an item is in stock. Wholesale prices are shown to active resellers.
-        </p>
-      </div>
+    <section className="mx-auto grid max-w-7xl gap-8 px-4 py-8 lg:grid-cols-[220px_1fr]">
+      <aside className="space-y-5">
+        <div>
+          <p className="text-xs font-semibold tracking-wide text-ink/45 uppercase">Category</p>
+          <div className="mt-2 grid gap-1 text-sm">
+            <Link to="/catalog" className={categorySlug ? 'text-ink/70' : 'font-semibold'}>
+              All products
+            </Link>
+            {(categories.data?.data ?? []).map((category) => (
+              <Link
+                key={category.id}
+                to={`/catalog/${category.slug}`}
+                className={category.slug === categorySlug ? 'font-semibold' : 'text-ink/70'}
+              >
+                {category.name}
+              </Link>
+            ))}
+          </div>
+        </div>
+        <label className="block text-sm">
+          Brand
+          <select className="field mt-1" value={brand} onChange={(event) => update({ brand: event.target.value })}>
+            <option value="">All brands</option>
+            {(brands.data?.data ?? []).map((item) => (
+              <option key={item.id} value={item.slug}>
+                {item.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <form
+          className="space-y-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            update({ q: draft, min: minPounds, max: maxPounds });
+          }}
+        >
+          <label className="block text-sm">
+            Search
+            <input className="field mt-1" value={draft} placeholder="Name or brand" onChange={(event) => setDraft(event.target.value)} />
+          </label>
+          <div className="grid grid-cols-2 gap-2">
+            <label className="text-sm">
+              Min £
+              <input className="field mt-1" inputMode="decimal" value={minPounds} onChange={(event) => setMinPounds(event.target.value)} />
+            </label>
+            <label className="text-sm">
+              Max £
+              <input className="field mt-1" inputMode="decimal" value={maxPounds} onChange={(event) => setMaxPounds(event.target.value)} />
+            </label>
+          </div>
+          <button className="btn w-full" type="submit">
+            Apply
+          </button>
+        </form>
+        <label className="flex items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            checked={inStock === 'true'}
+            onChange={(event) => update({ inStock: event.target.checked ? 'true' : '' })}
+          />
+          In stock only
+        </label>
+      </aside>
 
-      <div className="mt-8 flex gap-2 overflow-x-auto pb-2">
-        <Link to="/catalog" className={categorySlug ? 'btn btn-ghost px-4 py-2 text-sm' : 'btn px-4 py-2 text-sm'}>
-          All
-        </Link>
-        {(categories.data?.data ?? []).map((category) => (
-          <Link
-            key={category.id}
-            to={`/catalog/${category.slug}`}
-            className={category.slug === categorySlug ? 'btn px-4 py-2 text-sm' : 'btn btn-ghost px-4 py-2 text-sm'}
-          >
-            {category.name}
-          </Link>
-        ))}
-      </div>
-
-      <form
-        className="mt-4 grid gap-3 md:grid-cols-[1.4fr_0.8fr_0.8fr_auto]"
-        onSubmit={(event) => {
-          event.preventDefault();
-          update({ q: draft });
-        }}
-      >
-        <input className="field" value={draft} placeholder="Search name or brand" onChange={(event) => setDraft(event.target.value)} />
-        <select className="field" value={brand} onChange={(event) => update({ brand: event.target.value })}>
-          <option value="">All brands</option>
-          {(brands.data?.data ?? []).map((item) => (
-            <option key={item.id} value={item.slug}>
-              {item.name}
-            </option>
+      <div>
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h1 className="text-3xl">{title}</h1>
+            <p className="mt-1 text-sm text-ink/55">{products.isSuccess ? `${total} products` : 'Loading the catalog…'}</p>
+          </div>
+          <select className="field w-auto" value={sort} onChange={(event) => update({ sort: event.target.value })}>
+            <option value="newest">Newest</option>
+            <option value="name">Name</option>
+            <option value="price_asc">Price, low to high</option>
+            <option value="price_desc">Price, high to low</option>
+          </select>
+        </div>
+        {products.isError ? <p className="mt-8 text-clay">The catalog could not be loaded.</p> : null}
+        {products.data && products.data.data.length === 0 ? <p className="mt-8 text-ink/70">No products match these filters.</p> : null}
+        <div className="mt-6 grid grid-cols-2 gap-x-3 gap-y-6 md:grid-cols-3">
+          {(products.data?.data ?? []).map((product) => (
+            <ProductCard key={product.id} product={product} />
           ))}
-        </select>
-        <select className="field" value={sort} onChange={(event) => update({ sort: event.target.value })}>
-          <option value="newest">Newest</option>
-          <option value="name">Name</option>
-          <option value="price_asc">Price, low to high</option>
-          <option value="price_desc">Price, high to low</option>
-        </select>
-        <button className="btn" type="submit">
-          Search
-        </button>
-      </form>
-      <label className="mt-3 flex items-center gap-2 text-sm">
-        <input
-          type="checkbox"
-          checked={inStock === 'true'}
-          onChange={(event) => update({ inStock: event.target.checked ? 'true' : '' })}
-        />
-        In stock only
-      </label>
-
-      {products.isLoading ? <p className="mt-10 text-ink/70">Loading the catalog…</p> : null}
-      {products.isError ? <p className="mt-10 text-clay">The catalog could not be loaded.</p> : null}
-      {products.data && products.data.data.length === 0 ? (
-        <p className="mt-10 text-ink/70">No products match this search.</p>
-      ) : null}
-
-      <div className="mt-8 grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4">
-        {(products.data?.data ?? []).map((product) => (
-          <Link key={product.id} to={`/catalog/product/${product.slug}`} className="border border-line bg-white">
-            <ProductPhoto name={product.name} imagePath={product.imagePath} />
-            <div className="p-3">
-              <p className="text-xs text-ink/50">{product.brandName ?? 'SA Reseller'}</p>
-              <h2 className="mt-1 text-base leading-snug font-medium tracking-normal">{product.name}</h2>
-              <p className="mt-2 text-sm font-semibold">
-                {product.wholesaleFromMinor !== undefined
-                  ? product.wholesaleFromMinor === null
-                    ? '—'
-                    : formatPence(product.wholesaleFromMinor)
-                  : product.suggestedRetailMinor === null
-                    ? 'Trade price on request'
-                    : formatPence(product.suggestedRetailMinor)}
-              </p>
-              <p className={`mt-1 text-xs ${product.inStock ? 'text-ok' : 'text-ink/50'}`}>
-                {product.inStock ? 'In stock' : 'Out of stock'}
-                {product.availableQuantity !== undefined ? ` · ${product.availableQuantity} available` : ''}
-              </p>
-            </div>
-          </Link>
-        ))}
+        </div>
       </div>
     </section>
   );

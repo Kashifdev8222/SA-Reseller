@@ -1,15 +1,15 @@
-import { receiptSchema, warehouseWriteSchema } from '@sa/contracts';
+import { adjustmentSchema, receiptSchema, warehouseWriteSchema } from '@sa/contracts';
 import { Router } from 'express';
 import type { ApiEnv } from '../../lib/env.js';
 import { beginIdempotency, finishIdempotency } from '../../lib/idempotency.js';
 import { throwRpc } from '../../lib/rpc.js';
 import { getServiceClient } from '../../lib/supabase.js';
-import { asyncRoute, requireAuth, requirePermission, type Actor } from '../../middleware/access.js';
+import { asyncRoute, requireAuth, requirePermission, type Actor, type AuthResolver } from '../../middleware/access.js';
 import { AppError } from '../../middleware/error.js';
 
-export function inventoryRouter(env: ApiEnv) {
+export function inventoryRouter(env: ApiEnv, resolveActor?: AuthResolver) {
   const router = Router();
-  const auth = requireAuth(env);
+  const auth = requireAuth(env, resolveActor);
 
   router.get(
     '/admin/warehouses',
@@ -137,6 +137,78 @@ export function inventoryRouter(env: ApiEnv) {
       if (error) throwRpc(error);
       const payload = { data: { received: body.quantity, movement: data } };
       await finishIdempotency(env, req, actor.profileId, prior.key, prior.requestHash, 201, payload, res);
+    }),
+  );
+
+  router.post(
+    '/inventory/adjustments',
+    auth,
+    requirePermission('inventory.write'),
+    asyncRoute(async (req, res) => {
+      const actor = res.locals.actor as Actor;
+      const body = adjustmentSchema.parse(req.body);
+      const prior = await beginIdempotency(env, req, actor.profileId, body);
+      if (prior.replay) {
+        res.status(prior.status).json(prior.replay);
+        return;
+      }
+      const supabase = getServiceClient(env);
+      const { data, error } = await supabase.rpc('apply_inventory_movement', {
+        p_warehouse_id: body.warehouseId,
+        p_variant_id: body.variantId,
+        p_movement_type: 'adjustment',
+        p_on_hand_delta: body.quantityDelta,
+        p_reserved_delta: 0,
+        p_payment_hold_delta: 0,
+        p_allocated_delta: 0,
+        p_reference_type: 'adjustment',
+        p_reference_id: null,
+        p_reason: body.reason,
+        p_actor_profile_id: actor.profileId,
+      });
+      if (error) throwRpc(error);
+      const payload = { data: { quantityDelta: body.quantityDelta, movement: data } };
+      await finishIdempotency(env, req, actor.profileId, prior.key, prior.requestHash, 201, payload, res);
+    }),
+  );
+
+  router.get(
+    '/inventory/movements',
+    auth,
+    requirePermission('inventory.read'),
+    asyncRoute(async (_req, res) => {
+      const supabase = getServiceClient(env);
+      const { data, error } = await supabase
+        .from('inventory_movements')
+        .select(
+          'id, movement_type, on_hand_delta, reserved_delta, reason, created_at, warehouses(name), product_variants(sku, products(name))',
+        )
+        .order('created_at', { ascending: false })
+        .limit(50);
+      if (error) throw new AppError(409, 'CONFLICT', 'The stock ledger could not be loaded.');
+      res.json({
+        data: (data ?? []).map((row) => {
+          const warehouse = firstOf(row.warehouses as { name: string } | { name: string }[] | null);
+          const variant = firstOf(
+            row.product_variants as unknown as
+              | { sku: string; products: { name: string } | { name: string }[] | null }
+              | { sku: string; products: { name: string } | { name: string }[] | null }[]
+              | null,
+          );
+          const product = variant ? firstOf(variant.products) : null;
+          return {
+            id: row.id,
+            type: row.movement_type,
+            onHandDelta: row.on_hand_delta,
+            reservedDelta: row.reserved_delta,
+            reason: row.reason,
+            createdAt: row.created_at,
+            warehouseName: warehouse?.name ?? '',
+            sku: variant?.sku ?? '',
+            productName: product?.name ?? '',
+          };
+        }),
+      });
     }),
   );
 

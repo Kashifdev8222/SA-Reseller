@@ -39,6 +39,14 @@ export function AdminStockPage() {
     queryFn: () => apiFetch<{ data: VariantChoice[] }>('/admin/variants'),
     enabled: canRead,
   });
+  const movements = useQuery({
+    queryKey: ['movements'],
+    queryFn: () =>
+      apiFetch<{
+        data: { id: string; type: string; onHandDelta: number; reservedDelta: number; reason: string | null; createdAt: string; productName: string; sku: string }[];
+      }>('/inventory/movements'),
+    enabled: canRead,
+  });
   const balances = useQuery({
     queryKey: ['balances'],
     queryFn: () => apiFetch<{ data: Balance[] }>('/inventory/balances'),
@@ -48,6 +56,9 @@ export function AdminStockPage() {
   const [variantId, setVariantId] = useState('');
   const [quantity, setQuantity] = useState(1);
   const [message, setMessage] = useState('');
+  const [adjustDelta, setAdjustDelta] = useState(-1);
+  const [adjustReason, setAdjustReason] = useState('');
+  const [warehouseForm, setWarehouseForm] = useState({ code: '', name: '', city: 'London' });
 
   const chosenWarehouse = warehouseId || warehouses.data?.data.find((row) => row.isDefault)?.id || warehouses.data?.data[0]?.id || '';
 
@@ -64,6 +75,40 @@ export function AdminStockPage() {
       queryClient.invalidateQueries({ queryKey: ['catalog'] });
       queryClient.invalidateQueries({ queryKey: ['admin-catalog'] });
       queryClient.invalidateQueries({ queryKey: ['variants'] });
+      queryClient.invalidateQueries({ queryKey: ['movements'] });
+    },
+  });
+
+  const adjust = useMutation({
+    mutationFn: () =>
+      apiFetch('/inventory/adjustments', {
+        method: 'POST',
+        headers: { 'Idempotency-Key': crypto.randomUUID() },
+        body: JSON.stringify({
+          warehouseId: chosenWarehouse,
+          variantId,
+          quantityDelta: adjustDelta,
+          reason: adjustReason,
+        }),
+      }),
+    onSuccess: () => {
+      setMessage('Stock corrected. The ledger has the reason.');
+      setAdjustReason('');
+      queryClient.invalidateQueries({ queryKey: ['balances'] });
+      queryClient.invalidateQueries({ queryKey: ['movements'] });
+      queryClient.invalidateQueries({ queryKey: ['catalog'] });
+    },
+  });
+
+  const addWarehouse = useMutation({
+    mutationFn: () =>
+      apiFetch('/admin/warehouses', {
+        method: 'POST',
+        body: JSON.stringify({ code: warehouseForm.code, name: warehouseForm.name, city: warehouseForm.city, isDefault: false }),
+      }),
+    onSuccess: () => {
+      setWarehouseForm({ code: '', name: '', city: 'London' });
+      queryClient.invalidateQueries({ queryKey: ['warehouses'] });
     },
   });
 
@@ -127,6 +172,45 @@ export function AdminStockPage() {
           {variantChoices.length === 0 ? <p className="text-sm text-ink/70 md:col-span-4">Add a product before receiving stock.</p> : null}
         </form>
       ) : null}
+      {canWrite ? (
+        <form
+          className="mt-4 grid gap-3 rounded-3xl border border-line bg-white p-5 md:grid-cols-[8rem_1fr_auto]"
+          onSubmit={(event) => {
+            event.preventDefault();
+            setMessage('');
+            adjust.mutate();
+          }}
+        >
+          <label className="text-sm">
+            Correct by
+            <input className="field mt-1" type="number" value={adjustDelta} onChange={(event) => setAdjustDelta(Number(event.target.value))} required />
+          </label>
+          <label className="text-sm">
+            Reason
+            <input className="field mt-1" value={adjustReason} onChange={(event) => setAdjustReason(event.target.value)} required />
+          </label>
+          <button className="btn btn-ghost self-end" type="submit" disabled={adjust.isPending || !variantId || !adjustReason.trim()}>
+            {adjust.isPending ? 'Saving…' : 'Adjust stock'}
+          </button>
+          {adjust.isError ? (
+            <p className="text-sm text-clay md:col-span-3">{adjust.error instanceof ApiError ? adjust.error.message : 'Adjustment failed'}</p>
+          ) : null}
+        </form>
+      ) : null}
+      {me.data?.data.permissions.includes('settings.manage') ? (
+        <form
+          className="mt-4 grid gap-3 md:grid-cols-[8rem_1fr_8rem_auto]"
+          onSubmit={(event) => {
+            event.preventDefault();
+            addWarehouse.mutate();
+          }}
+        >
+          <input className="field" placeholder="Code" value={warehouseForm.code} onChange={(event) => setWarehouseForm({ ...warehouseForm, code: event.target.value })} required />
+          <input className="field" placeholder="Warehouse name" value={warehouseForm.name} onChange={(event) => setWarehouseForm({ ...warehouseForm, name: event.target.value })} required />
+          <input className="field" placeholder="City" value={warehouseForm.city} onChange={(event) => setWarehouseForm({ ...warehouseForm, city: event.target.value })} />
+          <button className="btn btn-ghost" type="submit">Add warehouse</button>
+        </form>
+      ) : null}
       <div className="mt-8 overflow-x-auto">
         <table className="w-full text-left text-sm">
           <thead>
@@ -158,6 +242,16 @@ export function AdminStockPage() {
           </tbody>
         </table>
         {balances.data?.data.length === 0 ? <p className="mt-4 text-ink/70">No stock rows yet.</p> : null}
+      </div>
+      <h2 className="mt-10 text-2xl">Ledger</h2>
+      <div className="mt-3 space-y-2 text-sm">
+        {(movements.data?.data ?? []).map((row) => (
+          <p key={row.id} className="border-b border-line py-2">
+            {row.productName || row.sku} · {row.type.replaceAll('_', ' ')} · on hand {row.onHandDelta > 0 ? `+${row.onHandDelta}` : row.onHandDelta}
+            {row.reason ? ` · ${row.reason}` : ''}
+          </p>
+        ))}
+        {movements.data?.data.length === 0 ? <p className="text-ink/70">No stock movements yet.</p> : null}
       </div>
     </section>
   );

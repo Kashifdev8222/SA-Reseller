@@ -1,6 +1,7 @@
-import { catalogQuerySchema, namedRecordSchema, productWriteSchema } from '@sa/contracts';
+import { catalogQuerySchema, imageUploadSchema, namedRecordSchema, productPatchSchema, productWriteSchema } from '@sa/contracts';
 import { Router } from 'express';
 import type { ApiEnv } from '../../lib/env.js';
+import { releaseExpiredReservations } from '../../lib/jobs.js';
 import { getServiceClient } from '../../lib/supabase.js';
 import {
   asyncRoute,
@@ -8,6 +9,7 @@ import {
   requirePermission,
   resolveActorFromSupabase,
   type Actor,
+  type AuthResolver,
 } from '../../middleware/access.js';
 import { AppError } from '../../middleware/error.js';
 
@@ -23,10 +25,13 @@ type CardRow = {
   category_slug: string | null;
   brand_name: string | null;
   brand_slug: string | null;
+  category_id: string | null;
+  brand_id: string | null;
   wholesale_from_minor: number | null;
   retail_from_minor: number | null;
   available_quantity: number | null;
   image_path: string | null;
+  primary_variant_id: string | null;
 };
 
 function slugify(value: string) {
@@ -56,6 +61,9 @@ function presentCard(row: CardRow, trade: boolean) {
     categorySlug: row.category_slug,
     brandName: row.brand_name,
     brandSlug: row.brand_slug,
+    categoryId: row.category_id,
+    brandId: row.brand_id,
+    variantId: row.primary_variant_id,
     suggestedRetailMinor: row.retail_from_minor === null ? null : Number(row.retail_from_minor),
     inStock: available > 0,
     imagePath: row.image_path,
@@ -79,9 +87,9 @@ async function optionalActor(env: ApiEnv, header: string | undefined) {
   }
 }
 
-export function catalogRouter(env: ApiEnv) {
+export function catalogRouter(env: ApiEnv, resolveActor?: AuthResolver) {
   const router = Router();
-  const auth = requireAuth(env);
+  const auth = requireAuth(env, resolveActor);
 
   router.get(
     '/catalog/categories',
@@ -113,6 +121,7 @@ export function catalogRouter(env: ApiEnv) {
     '/catalog/products',
     asyncRoute(async (req, res) => {
       const query = catalogQuerySchema.parse(req.query);
+      await releaseExpiredReservations(env);
       const actor = await optionalActor(env, req.header('authorization'));
       const trade = seesTrade(actor);
       const supabase = getServiceClient(env);
@@ -336,6 +345,84 @@ export function catalogRouter(env: ApiEnv) {
         .single();
       if (variantError || !variant) throw new AppError(409, 'CONFLICT', 'The product was saved, but the variant was not.');
       res.status(201).json({ data: { id: product.id, slug: product.slug, variantId: variant.id, sku: variant.sku } });
+    }),
+  );
+
+  router.patch(
+    '/admin/products/:id',
+    auth,
+    requirePermission('catalog.write'),
+    asyncRoute(async (req, res) => {
+      const body = productPatchSchema.parse(req.body);
+      const supabase = getServiceClient(env);
+      const productUpdate: Record<string, unknown> = { updated_by: (res.locals.actor as Actor).profileId };
+      if (body.name !== undefined) productUpdate.name = body.name;
+      if (body.description !== undefined) productUpdate.description = body.description;
+      if (body.categoryId !== undefined) productUpdate.category_id = body.categoryId;
+      if (body.brandId !== undefined) productUpdate.brand_id = body.brandId;
+      if (body.packingNotes !== undefined) productUpdate.packing_notes = body.packingNotes;
+      if (body.status !== undefined) productUpdate.status = body.status;
+      const { data, error } = await supabase
+        .from('products')
+        .update(productUpdate)
+        .eq('id', req.params.id)
+        .select('id, status, name')
+        .maybeSingle();
+      if (error) throw new AppError(409, 'CONFLICT', 'The product could not be saved.');
+      if (!data) throw new AppError(404, 'NOT_FOUND', 'Product not found.');
+      if (body.wholesalePriceMinor !== undefined || body.suggestedRetailMinor !== undefined) {
+        let variantId = body.variantId;
+        if (!variantId) {
+          const { data: variant } = await supabase
+            .from('product_variants')
+            .select('id')
+            .eq('product_id', data.id)
+            .eq('status', 'active')
+            .limit(1)
+            .maybeSingle();
+          variantId = variant?.id;
+        }
+        if (!variantId) throw new AppError(409, 'CONFLICT', 'This product has no variant to price.');
+        const priceUpdate: Record<string, unknown> = {};
+        if (body.wholesalePriceMinor !== undefined) priceUpdate.wholesale_price_minor = body.wholesalePriceMinor;
+        if (body.suggestedRetailMinor !== undefined) priceUpdate.suggested_retail_minor = body.suggestedRetailMinor;
+        const { error: priceError } = await supabase.from('product_variants').update(priceUpdate).eq('id', variantId);
+        if (priceError) throw new AppError(409, 'CONFLICT', 'The price could not be saved.');
+      }
+      res.json({ data: { id: data.id, name: data.name, status: data.status } });
+    }),
+  );
+
+  router.post(
+    '/admin/products/:id/images',
+    auth,
+    requirePermission('catalog.write'),
+    asyncRoute(async (req, res) => {
+      const body = imageUploadSchema.parse(req.body);
+      const bytes = Buffer.from(body.dataBase64, 'base64');
+      if (bytes.length < 32 || bytes.length > 1_800_000) {
+        throw new AppError(400, 'VALIDATION_ERROR', 'Use a JPEG, PNG, or WebP under 1.5 MB.');
+      }
+      const extension = body.contentType === 'image/png' ? 'png' : body.contentType === 'image/webp' ? 'webp' : 'jpg';
+      const objectPath = `${req.params.id}/${Date.now()}.${extension}`;
+      const supabase = getServiceClient(env);
+      const uploaded = await supabase.storage.from('product-images').upload(objectPath, bytes, {
+        contentType: body.contentType,
+        upsert: false,
+      });
+      if (uploaded.error) {
+        throw new AppError(409, 'CONFLICT', 'The photo could not be stored.');
+      }
+      const publicUrl = supabase.storage.from('product-images').getPublicUrl(objectPath).data.publicUrl;
+      await supabase.from('product_images').update({ is_primary: false }).eq('product_id', req.params.id);
+      const { error } = await supabase.from('product_images').insert({
+        product_id: req.params.id,
+        storage_path: publicUrl,
+        alt_text: body.alt ?? '',
+        is_primary: true,
+      });
+      if (error) throw new AppError(409, 'CONFLICT', 'The photo was stored, but the catalog record was not.');
+      res.status(201).json({ data: { imagePath: publicUrl } });
     }),
   );
 

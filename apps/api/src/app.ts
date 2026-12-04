@@ -30,8 +30,8 @@ export function createApp(env: ApiEnv, options: AppOptions = {}) {
   app.use(express.json());
   app.use('/api/v1', healthRouter(env));
   app.use('/api/v1', identityRouter(env, options.resolveActor));
-  app.use('/api/v1', catalogRouter(env));
-  app.use('/api/v1', inventoryRouter(env));
+  app.use('/api/v1', catalogRouter(env, options.resolveActor));
+  app.use('/api/v1', inventoryRouter(env, options.resolveActor));
   app.use('/api/v1', tradingRouter(env, options.resolveActor));
   app.use(errorMiddleware);
 

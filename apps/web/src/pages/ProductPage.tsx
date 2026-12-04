@@ -82,10 +82,10 @@ export function ProductPage() {
   const actionError = reserve.error ?? purchase.error;
 
   return (
-    <section className="mx-auto grid max-w-6xl gap-10 px-4 py-10 lg:grid-cols-2">
+    <section className="mx-auto grid max-w-6xl gap-8 px-4 py-8 lg:grid-cols-2">
       <ProductPhoto name={item.name} imagePath={item.imagePath} />
       <div>
-        <p className="text-sm tracking-[0.16em] text-pine uppercase">
+        <p className="text-sm text-ink/55">
           <Link to={item.categorySlug ? `/catalog/${item.categorySlug}` : '/catalog'}>{item.categoryName ?? 'Catalog'}</Link>
           {item.brandName ? ` · ${item.brandName}` : ''}
         </p>

@@ -39,15 +39,15 @@ export function SiteShell() {
       <div className="bg-pine-deep text-center text-xs text-white">
         <p className="px-4 py-2">UK warehouse · Prices in pounds · A reservation holds stock for 72 hours</p>
       </div>
-      <header className="sticky top-0 z-20 border-b border-line bg-white">
+      <header className="sticky top-0 z-20 bg-[#111318] text-white">
         <div className="mx-auto flex max-w-7xl items-center gap-4 px-4 py-3">
-          <Logo />
+          <Logo light />
           <form className="hidden min-w-0 flex-1 md:block" onSubmit={search}>
             <label className="relative block">
               <span className="sr-only">Search the catalog</span>
               <Search className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-ink/40" size={18} />
               <input
-                className="field py-2.5 pr-3 pl-10"
+                className="field border-white/10 bg-white py-2.5 pr-3 pl-10 text-ink"
                 placeholder="Search products"
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
@@ -55,10 +55,10 @@ export function SiteShell() {
             </label>
           </form>
           <nav className="ml-auto hidden items-center gap-5 text-sm md:flex">
-            <NavLink to="/catalog" className={({ isActive }) => (isActive ? 'font-semibold' : 'text-ink/70')}>
+            <NavLink to="/catalog" className={({ isActive }) => (isActive ? 'font-semibold text-white' : 'text-white/70')}>
               Catalog
             </NavLink>
-            <NavLink to="/how-it-works" className={({ isActive }) => (isActive ? 'font-semibold' : 'text-ink/70')}>
+            <NavLink to="/how-it-works" className={({ isActive }) => (isActive ? 'font-semibold text-white' : 'text-white/70')}>
               How it works
             </NavLink>
             <AccountLinks signedIn={Boolean(session)} roles={roles} permissions={permissions} onSignOut={signOut} />
@@ -73,11 +73,11 @@ export function SiteShell() {
           </button>
         </div>
         <nav className="mx-auto hidden max-w-7xl gap-5 overflow-x-auto px-4 pb-3 text-sm md:flex">
-          <Link to="/catalog" className="font-medium whitespace-nowrap">
+          <Link to="/catalog" className="font-medium whitespace-nowrap text-white">
             All products
           </Link>
           {(categories.data?.data ?? []).map((category) => (
-            <Link key={category.id} to={`/catalog/${category.slug}`} className="whitespace-nowrap text-ink/70">
+            <Link key={category.id} to={`/catalog/${category.slug}`} className="whitespace-nowrap text-white/70">
               {category.name}
             </Link>
           ))}
@@ -164,7 +164,7 @@ function AccountLinks({
   if (!signedIn) {
     return (
       <div className="flex items-center gap-4">
-        <Link to="/sign-in" className="text-ink/80" onClick={onNavigate}>
+        <Link to="/sign-in" className="text-white/80" onClick={onNavigate}>
           Sign in
         </Link>
         <Link to="/register" className="btn px-3 py-2" onClick={onNavigate}>
@@ -175,7 +175,7 @@ function AccountLinks({
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-4">
+    <div className="flex flex-wrap items-center gap-4 text-white">
       {roles.includes('reseller') ? (
         <Link to="/app" onClick={onNavigate}>
           Reseller desk

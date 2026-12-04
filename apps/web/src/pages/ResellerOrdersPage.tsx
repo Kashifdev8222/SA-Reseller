@@ -12,6 +12,7 @@ type Reservation = {
   grossMinor: number;
   productName: string;
   productSlug: string;
+  variantId: string | null;
 };
 
 type Purchase = {
@@ -46,6 +47,17 @@ export function ResellerOrdersPage() {
     queryKey: ['purchases'],
     queryFn: () => apiFetch<{ data: Purchase[] }>('/purchases'),
     enabled: me.data?.data.permissions.includes('purchase.read') ?? false,
+  });
+  const buy = useMutation({
+    mutationFn: (row: Reservation) =>
+      apiFetch('/purchases', {
+        method: 'POST',
+        headers: { 'Idempotency-Key': crypto.randomUUID() },
+        body: JSON.stringify({ variantId: row.variantId, quantity: row.quantity, reservationId: row.id }),
+      }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['purchases'] });
+    },
   });
   const cancel = useMutation({
     mutationFn: (id: string) => apiFetch(`/reservations/${id}/cancel`, { method: 'POST' }),
@@ -85,14 +97,21 @@ export function ResellerOrdersPage() {
               </p>
             </div>
             {row.status === 'active' ? (
-              <button className="btn btn-ghost px-4 py-2 text-sm" type="button" onClick={() => cancel.mutate(row.id)}>
-                Cancel
-              </button>
+              <div className="flex gap-2">
+                <button className="btn px-4 py-2 text-sm" type="button" disabled={!row.variantId || buy.isPending} onClick={() => buy.mutate(row)}>
+                  Purchase
+                </button>
+                <button className="btn btn-ghost px-4 py-2 text-sm" type="button" onClick={() => cancel.mutate(row.id)}>
+                  Cancel
+                </button>
+              </div>
             ) : null}
           </article>
         ))}
         {reservations.data?.data.length === 0 ? <p className="text-ink/70">No reservations yet.</p> : null}
         {cancel.isError ? <p className="text-sm text-clay">{cancel.error instanceof ApiError ? cancel.error.message : 'Cancel failed'}</p> : null}
+        {buy.isError ? <p className="text-sm text-clay">{buy.error instanceof ApiError ? buy.error.message : 'Purchase failed'}</p> : null}
+        {buy.isSuccess ? <p className="text-sm text-pine">Purchase saved as awaiting payment. Stock stays reserved until checkout, and checkout is not connected yet.</p> : null}
       </div>
 
       <h2 className="mt-10 text-3xl">Purchases</h2>

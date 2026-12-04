@@ -2,6 +2,7 @@ import { purchaseCreateSchema, reservationCreateSchema } from '@sa/contracts';
 import { Router } from 'express';
 import type { ApiEnv } from '../../lib/env.js';
 import { beginIdempotency, finishIdempotency } from '../../lib/idempotency.js';
+import { releaseExpiredReservations } from '../../lib/jobs.js';
 import { throwRpc } from '../../lib/rpc.js';
 import { getServiceClient } from '../../lib/supabase.js';
 import {
@@ -30,11 +31,12 @@ export function tradingRouter(env: ApiEnv, resolveActor?: AuthResolver) {
     requirePermission('reservation.read'),
     asyncRoute(async (_req, res) => {
       const actor = res.locals.actor as Actor;
+      await releaseExpiredReservations(env);
       const supabase = getServiceClient(env);
       let request = supabase
         .from('reservations')
         .select(
-          'id, status, expires_at, created_at, reseller_profile_id, reservation_items(quantity, wholesale_price_minor, gross_amount_minor, status, product_variants(sku, name, products(name, slug)))',
+          'id, status, expires_at, created_at, reseller_profile_id, reservation_items(variant_id, quantity, wholesale_price_minor, gross_amount_minor, status, product_variants(id, sku, name, products(name, slug)))',
         )
         .order('created_at', { ascending: false });
       if (!actor.permissions.includes('admin.access')) {
@@ -53,6 +55,7 @@ export function tradingRouter(env: ApiEnv, resolveActor?: AuthResolver) {
     requireTradingReseller,
     asyncRoute(async (req, res) => {
       const actor = res.locals.actor as Actor;
+      await releaseExpiredReservations(env);
       const body = reservationCreateSchema.parse(req.body);
       const prior = await beginIdempotency(env, req, actor.profileId, body);
       if (prior.replay) {
@@ -183,12 +186,12 @@ function presentReservation(row: {
 }) {
   const item = firstOf(
     row.reservation_items as
-      | { quantity: number; wholesale_price_minor: number; gross_amount_minor: number; product_variants: unknown }
-      | { quantity: number; wholesale_price_minor: number; gross_amount_minor: number; product_variants: unknown }[]
+      | { variant_id?: string; quantity: number; wholesale_price_minor: number; gross_amount_minor: number; product_variants: unknown }
+      | { variant_id?: string; quantity: number; wholesale_price_minor: number; gross_amount_minor: number; product_variants: unknown }[]
       | null,
   );
   const variant = firstOf(
-    item?.product_variants as { sku: string; products: unknown } | { sku: string; products: unknown }[] | null,
+    item?.product_variants as { id?: string; sku: string; products: unknown } | { id?: string; sku: string; products: unknown }[] | null,
   );
   const product = variant ? firstOf(variant.products as { name: string; slug: string } | { name: string; slug: string }[] | null) : null;
   return {
@@ -197,6 +200,7 @@ function presentReservation(row: {
     expiresAt: row.expires_at,
     createdAt: row.created_at,
     quantity: item?.quantity ?? 0,
+    variantId: item?.variant_id ?? variant?.id ?? null,
     wholesalePriceMinor: Number(item?.wholesale_price_minor ?? 0),
     grossMinor: Number(item?.gross_amount_minor ?? 0),
     sku: variant?.sku ?? '',

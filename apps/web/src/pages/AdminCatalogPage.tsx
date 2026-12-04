@@ -11,9 +11,14 @@ type Card = {
   id: string;
   name: string;
   slug: string;
+  description: string;
   status: string;
   brandName: string | null;
+  categoryId: string | null;
+  brandId: string | null;
+  variantId: string | null;
   wholesaleFromMinor?: number | null;
+  suggestedRetailMinor: number | null;
   availableQuantity?: number;
   inStock: boolean;
 };
@@ -44,6 +49,9 @@ export function AdminCatalogPage() {
     retail: '',
   });
   const [message, setMessage] = useState('');
+  const [editing, setEditing] = useState<Card | null>(null);
+  const [editPrice, setEditPrice] = useState('');
+  const [editRetail, setEditRetail] = useState('');
 
   const create = useMutation({
     mutationFn: () => {
@@ -69,6 +77,56 @@ export function AdminCatalogPage() {
     onSuccess: () => {
       setMessage('Product published. Receive stock on the Stock page before it can be reserved.');
       setForm({ name: '', description: '', categoryId: '', brandId: '', sku: '', wholesale: '', retail: '' });
+      queryClient.invalidateQueries({ queryKey: ['admin-catalog'] });
+      queryClient.invalidateQueries({ queryKey: ['catalog'] });
+    },
+  });
+
+  const saveEdit = useMutation({
+    mutationFn: () => {
+      if (!editing) throw new Error('Choose a product');
+      const wholesalePriceMinor = editPrice.trim() ? poundsToPence(editPrice) : undefined;
+      const suggestedRetailMinor = editRetail.trim() ? poundsToPence(editRetail) : undefined;
+      if (editPrice.trim() && wholesalePriceMinor === null) {
+        throw new ApiError(400, 'VALIDATION_ERROR', 'Enter the wholesale price in pounds, such as 12.50.');
+      }
+      if (editRetail.trim() && suggestedRetailMinor === null) {
+        throw new ApiError(400, 'VALIDATION_ERROR', 'Enter the suggested retail price in pounds, such as 24.00.');
+      }
+      return apiFetch(`/admin/products/${editing.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          name: editing.name,
+          description: editing.description,
+          categoryId: editing.categoryId,
+          brandId: editing.brandId,
+          status: editing.status,
+          variantId: editing.variantId,
+          ...(wholesalePriceMinor !== undefined ? { wholesalePriceMinor } : {}),
+          ...(suggestedRetailMinor !== undefined ? { suggestedRetailMinor } : {}),
+        }),
+      });
+    },
+    onSuccess: () => {
+      setMessage('Product updated.');
+      setEditing(null);
+      queryClient.invalidateQueries({ queryKey: ['admin-catalog'] });
+      queryClient.invalidateQueries({ queryKey: ['catalog'] });
+    },
+  });
+
+  const upload = useMutation({
+    mutationFn: async (file: File) => {
+      if (!editing) throw new Error('Choose a product');
+      const dataBase64 = await fileToBase64(file);
+      const contentType = file.type === 'image/png' || file.type === 'image/webp' ? file.type : 'image/jpeg';
+      return apiFetch(`/admin/products/${editing.id}/images`, {
+        method: 'POST',
+        body: JSON.stringify({ contentType, dataBase64, alt: editing.name }),
+      });
+    },
+    onSuccess: () => {
+      setMessage('Photo replaced.');
       queryClient.invalidateQueries({ queryKey: ['admin-catalog'] });
       queryClient.invalidateQueries({ queryKey: ['catalog'] });
     },
@@ -150,11 +208,13 @@ export function AdminCatalogPage() {
         </form>
         <div className="space-y-3">
           {(catalog.data?.data ?? []).map((product) => (
-            <Link key={product.id} to={`/catalog/product/${product.slug}`} className="block rounded-2xl border border-line bg-white/50 px-4 py-3">
+            <article key={product.id} className="rounded-2xl border border-line bg-white px-4 py-3">
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <p className="text-xs tracking-widest text-ink/50 uppercase">{product.brandName}</p>
-                  <h2 className="text-2xl">{product.name}</h2>
+                  <Link to={`/catalog/product/${product.slug}`} className="text-2xl">
+                    {product.name}
+                  </Link>
                 </div>
                 <span className="text-sm capitalize text-ink/60">{product.status}</span>
               </div>
@@ -164,8 +224,78 @@ export function AdminCatalogPage() {
                 {product.availableQuantity ?? 0} available
                 {product.inStock ? '' : ' · out of stock'}
               </p>
-            </Link>
+              <button
+                type="button"
+                className="btn btn-ghost mt-3 px-3 py-1 text-sm"
+                onClick={() => {
+                  setEditing(product);
+                  setEditPrice(product.wholesaleFromMinor == null ? '' : (product.wholesaleFromMinor / 100).toFixed(2));
+                  setEditRetail(product.suggestedRetailMinor == null ? '' : (product.suggestedRetailMinor / 100).toFixed(2));
+                }}
+              >
+                Edit
+              </button>
+            </article>
           ))}
+          {editing ? (
+            <form
+              className="space-y-3 rounded-2xl border border-line bg-mist p-4"
+              onSubmit={(event) => {
+                event.preventDefault();
+                saveEdit.mutate();
+              }}
+            >
+              <h2 className="text-2xl">Edit {editing.name}</h2>
+              <label className="block text-sm">
+                Name
+                <input className="field mt-1" value={editing.name} onChange={(event) => setEditing({ ...editing, name: event.target.value })} />
+              </label>
+              <label className="block text-sm">
+                Description
+                <textarea className="field mt-1" rows={3} value={editing.description} onChange={(event) => setEditing({ ...editing, description: event.target.value })} />
+              </label>
+              <label className="block text-sm">
+                Status
+                <select className="field mt-1" value={editing.status} onChange={(event) => setEditing({ ...editing, status: event.target.value })}>
+                  <option value="active">Active</option>
+                  <option value="draft">Draft</option>
+                  <option value="archived">Archived</option>
+                </select>
+              </label>
+              <div className="grid grid-cols-2 gap-3">
+                <label className="text-sm">
+                  Wholesale £
+                  <input className="field mt-1" value={editPrice} onChange={(event) => setEditPrice(event.target.value)} />
+                </label>
+                <label className="text-sm">
+                  Suggested retail £
+                  <input className="field mt-1" value={editRetail} onChange={(event) => setEditRetail(event.target.value)} />
+                </label>
+              </div>
+              <label className="block text-sm">
+                Replace photo
+                <input
+                  className="mt-1 block text-sm"
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  onChange={(event) => {
+                    const file = event.target.files?.[0];
+                    if (file) upload.mutate(file);
+                  }}
+                />
+              </label>
+              {saveEdit.isError || upload.isError ? (
+                <p className="text-sm text-clay">
+                  {(saveEdit.error ?? upload.error) instanceof ApiError
+                    ? ((saveEdit.error ?? upload.error) as ApiError).message
+                    : 'Save failed'}
+                </p>
+              ) : null}
+              <button className="btn" type="submit" disabled={saveEdit.isPending}>
+                {saveEdit.isPending ? 'Saving…' : 'Save changes'}
+              </button>
+            </form>
+          ) : null}
           {catalog.data?.data.length === 0 ? <p className="text-ink/70">No products yet.</p> : null}
         </div>
       </div>
@@ -174,3 +304,15 @@ export function AdminCatalogPage() {
 }
 
 export { adminLinks };
+
+function fileToBase64(file: File) {
+  return new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const value = String(reader.result ?? '');
+      resolve(value.slice(value.indexOf(',') + 1));
+    };
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(file);
+  });
+}

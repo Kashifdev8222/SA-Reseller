@@ -3,6 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createApp } from './app.js';
 import { loadEnv } from './lib/env.js';
+import { releaseExpiredReservations } from './lib/jobs.js';
 
 const packageDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 config({ path: path.resolve(packageDir, '../../.env') });
@@ -14,3 +15,11 @@ const app = createApp(env);
 app.listen(env.port, () => {
   console.log(`SA Reseller API listening on ${env.port}`);
 });
+
+const releaseTimer = setInterval(() => {
+  releaseExpiredReservations(env).catch((error) => {
+    console.error('Reservation release failed', error);
+  });
+}, 60_000);
+releaseTimer.unref();
+releaseExpiredReservations(env).catch(() => {});
