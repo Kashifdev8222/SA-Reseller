@@ -6,6 +6,8 @@ export const adminDeskLinks = [
   { to: '/admin/stock', label: 'Stock' },
   { to: '/admin/delivery', label: 'Delivery' },
   { to: '/admin/adjustments', label: 'Adjustments' },
+  { to: '/admin/reports', label: 'Reports' },
+  { to: '/admin/activity', label: 'Activity' },
 ];
 
 export const resellerDeskLinks = [
@@ -13,6 +15,7 @@ export const resellerDeskLinks = [
   { to: '/app/orders', label: 'Reservations' },
   { to: '/app/fulfillment', label: 'Fulfillment' },
   { to: '/app/statement', label: 'Statement' },
+  { to: '/notices', label: 'Notices' },
 ];
 
 export function DeskNav({ links }: { links: { to: string; label: string; end?: boolean }[] }) {

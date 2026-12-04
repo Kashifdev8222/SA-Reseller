@@ -49,7 +49,7 @@ function seesTrade(actor: Actor | null) {
   return actor.reseller?.status === 'active';
 }
 
-function presentCard(row: CardRow, trade: boolean) {
+export function presentCard(row: CardRow, trade: boolean) {
   const available = Number(row.available_quantity ?? 0);
   return {
     id: row.id,

@@ -2,15 +2,18 @@ import { type ReactNode } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { SiteShell } from './components/SiteShell';
 import { useSession } from './lib/session';
+import { ActivityPage } from './pages/ActivityPage';
 import { AdminAdjustmentsPage } from './pages/AdminAdjustmentsPage';
 import { AdminCatalogPage } from './pages/AdminCatalogPage';
 import { AdminDeliveryPage } from './pages/AdminDeliveryPage';
+import { AdminReportsPage } from './pages/AdminReportsPage';
 import { AdminDeskPage } from './pages/AdminDeskPage';
 import { AdminStockPage } from './pages/AdminStockPage';
 import { CatalogPage } from './pages/CatalogPage';
 import { HomePage } from './pages/HomePage';
 import { HowItWorksPage } from './pages/HowItWorksPage';
 import { InfoPage } from './pages/InfoPage';
+import { NoticesPage } from './pages/NoticesPage';
 import { ParcelPage } from './pages/ParcelPage';
 import { ProductPage } from './pages/ProductPage';
 import { RegisterPage } from './pages/RegisterPage';
@@ -19,6 +22,7 @@ import { FulfillmentPage } from './pages/FulfillmentPage';
 import { ResellerOrdersPage } from './pages/ResellerOrdersPage';
 import { SignInPage } from './pages/SignInPage';
 import { StatementPage } from './pages/StatementPage';
+import { WarehouseReportsPage } from './pages/WarehouseReportsPage';
 import { WarehouseQueuePage } from './pages/WarehouseQueuePage';
 import { WarehouseTrackingPage } from './pages/WarehouseTrackingPage';
 
@@ -58,6 +62,14 @@ export function App() {
           element={
             <RequireSession>
               <ResellerOrdersPage />
+            </RequireSession>
+          }
+        />
+        <Route
+          path="notices"
+          element={
+            <RequireSession>
+              <NoticesPage />
             </RequireSession>
           }
         />
@@ -110,6 +122,22 @@ export function App() {
           }
         />
         <Route
+          path="admin/reports"
+          element={
+            <RequireSession>
+              <AdminReportsPage />
+            </RequireSession>
+          }
+        />
+        <Route
+          path="admin/activity"
+          element={
+            <RequireSession>
+              <ActivityPage />
+            </RequireSession>
+          }
+        />
+        <Route
           path="admin/adjustments"
           element={
             <RequireSession>
@@ -130,6 +158,14 @@ export function App() {
           element={
             <RequireSession>
               <AdminStockPage />
+            </RequireSession>
+          }
+        />
+        <Route
+          path="warehouse/reports"
+          element={
+            <RequireSession>
+              <WarehouseReportsPage />
             </RequireSession>
           }
         />

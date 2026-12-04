@@ -22,9 +22,9 @@ SA Reseller supplies the catalog, warehouse, packing, and delivery. A reseller r
 | 7 | Delivery prices, shipment record, parcel | Built. Admin saves delivery and failed-delivery prices. A missing price stays `NOT_CONFIGURED`. £0 is free only when saved. The parcel omits wholesale price. Tracking does not dispatch stock |
 | 8 | Wholesale payment, invoices, adjustments | Built. Stripe Checkout holds stock for 30 minutes and allocates only after a verified full payment. UK tracked is available. A delivery price is still entered by an admin |
 | 9 | Warehouse operations | Built. Status moves one step at a time. Dispatch reduces stock. A failed delivery charges only when a price is saved. Cancellation stays closed |
-| 10 | Notifications and reporting | Not started |
-| 11 | Testing and security | Not started |
-| 12 | Deployment | Not started |
+| 10 | Notifications and reporting | Built. In-app notices stay on the signed-in account. Admin, warehouse, and reseller overviews stay in their own scope. Email and SMS stay off |
+| 11 | Testing and security | Built. The release checks cover stock limits, unpaid allocation, delivery quotes, failed delivery, parcels, and status jumps. Cancellation stays closed, so it does not release stock |
+| 12 | Deployment | Built as a runbook. The live host is Render with HTTPS. Secrets stay off git. A later VPS and Nginx move is written down and is not a second live site |
 
 ## Phase 0 deliverables
 
@@ -110,6 +110,37 @@ Shipped:
 - Returned records the status and does not put the stock back.
 - Cancellation is still closed.
 
+## Phase 10
+
+Shipped:
+
+- Notices for a reservation ending, a purchase status, a payment request, a fulfillment status, and a delivery outcome. Each person sees only their own. Email and text messages are not sent.
+- Admin overview: stock, open reservations, purchases, the fulfillment queue, and recorded revenue.
+- Warehouse overview: the queue by status for the assigned warehouses. An administrator sees every warehouse.
+- Reseller overview: own paid stock, open sends, and the amount due to SA Reseller.
+- Staff activity for stock, fees, statuses, and adjustments.
+
+## Phase 11
+
+Shipped:
+
+- A guest catalog card shows suggested retail and in stock or out of stock. It leaves out the wholesale price, the exact quantity, and packing notes.
+- A second reservation or checkout stops when the stock is already held.
+- A checkout replay does not hold the same units twice.
+- A reservation that has ended releases stock that is still reserved and leaves stock that is in checkout.
+- A warehouse with no assignment does not receive another warehouse’s fulfillment ids.
+- A reseller cannot open the admin report, the warehouse report, or the activity log.
+
+Cancellation of a fulfillment stays closed because that decision is still open. The status change is rejected and the committed stock stays committed.
+
+## Phase 12
+
+Shipped in `docs/RUNBOOK.md`:
+
+- The live host, the health check, the request log, the environment names, and the Supabase backups.
+- How the same build would sit behind Nginx and HTTPS later.
+- Secrets stay out of git.
+
 ## Next
 
-Phase 10 is in-app notifications and overview reports. Testing of the whole site comes after the remaining phases. Add the Stripe secret and webhook secret on Render, and save a delivery price in Admin before a parcel can be confirmed.
+The build phases in the plan are in the repository. The full walk-through of the site, from the public pages through to the warehouse queue, is the testing pass. Add the Stripe secret and webhook secret on Render, and save a delivery price in Admin before a parcel can be confirmed.

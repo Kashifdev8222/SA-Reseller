@@ -128,6 +128,9 @@ export function AdminStockPage() {
           <Link to="/warehouse/queue" className="btn btn-ghost">
             Queue
           </Link>
+          <Link to="/warehouse/reports" className="btn btn-ghost">
+            Report
+          </Link>
           <Link to="/warehouse/tracking" className="btn btn-ghost">
             Tracking
           </Link>

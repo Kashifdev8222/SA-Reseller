@@ -1,5 +1,6 @@
 import cors from 'cors';
 import express from 'express';
+import { randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -13,6 +14,7 @@ import { fulfillmentRouter } from './modules/fulfillment/routes.js';
 import { healthRouter } from './modules/health/routes.js';
 import { identityRouter } from './modules/identity/routes.js';
 import { inventoryRouter } from './modules/inventory/routes.js';
+import { platformRouter } from './modules/platform/routes.js';
 import { shippingRouter } from './modules/shipping/routes.js';
 import { tradingRouter } from './modules/trading/routes.js';
 
@@ -25,6 +27,23 @@ const webDist = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../.
 export function createApp(env: ApiEnv, options: AppOptions = {}) {
   const app = express();
   app.disable('x-powered-by');
+  app.use((req, res, next) => {
+    const requestId = randomUUID();
+    res.setHeader('X-Request-Id', requestId);
+    const started = Date.now();
+    res.on('finish', () => {
+      console.log(
+        JSON.stringify({
+          requestId,
+          method: req.method,
+          path: req.path,
+          status: res.statusCode,
+          ms: Date.now() - started,
+        }),
+      );
+    });
+    next();
+  });
   app.use(
     cors({
       origin: env.corsOrigins,
@@ -43,6 +62,7 @@ export function createApp(env: ApiEnv, options: AppOptions = {}) {
   app.use('/api/v1', fulfillmentRouter(env, options.resolveActor));
   app.use('/api/v1', shippingRouter(env, options.resolveActor));
   app.use('/api/v1', financeRouter(env, options.resolveActor));
+  app.use('/api/v1', platformRouter(env, options.resolveActor));
   app.use(errorMiddleware);
 
   if (existsSync(webDist)) {

@@ -14,6 +14,7 @@ import {
   type AuthResolver,
 } from '../../middleware/access.js';
 import { AppError } from '../../middleware/error.js';
+import { assignedFulfillmentIds } from '../platform/routes.js';
 import { packingSlip } from './packing-slip.js';
 
 const statusSchema = z.enum([
@@ -66,7 +67,18 @@ export function fulfillmentRouter(env: ApiEnv, resolveActor?: AuthResolver) {
           'id, variant_id, warehouse_id, source, status, quantity_allocated, quantity_committed, quantity_fulfilled, quantity_released, product_variants(sku, name, products(name, slug))',
         )
         .order('created_at', { ascending: false });
-      if (!canReadAll(actor)) {
+      if (actor.permissions.includes('admin.access')) {
+        // The administrator sees every warehouse.
+      } else if (actor.permissions.includes('warehouse.access')) {
+        const assigned = await supabase.from('warehouse_assignments').select('warehouse_id').eq('profile_id', actor.profileId);
+        if (assigned.error) throw new AppError(409, 'CONFLICT', 'Warehouse assignments could not be loaded.');
+        const warehouseIds = (assigned.data ?? []).map((row) => row.warehouse_id as string);
+        if (warehouseIds.length === 0) {
+          res.json({ data: [] });
+          return;
+        }
+        request = request.in('warehouse_id', warehouseIds);
+      } else {
         request = request.eq('reseller_profile_id', actor.reseller?.id ?? '00000000-0000-0000-0000-000000000000');
       }
       const { data, error } = await request;
@@ -106,13 +118,19 @@ export function fulfillmentRouter(env: ApiEnv, resolveActor?: AuthResolver) {
       const actor = res.locals.actor as Actor;
       const query = z.object({ status: statusSchema.optional() }).parse(req.query);
       const supabase = getServiceClient(env);
+      const scoped = await warehouseRequestIds(env, actor);
+      if (scoped && scoped.length === 0) {
+        res.json({ data: [] });
+        return;
+      }
       let request = supabase
         .from('fulfillment_requests')
         .select(
           'id, reseller_profile_id, reseller_order_reference, destination_type, packaging_mode, status, delivery_net_minor, vat_minor, grand_gross_minor, delivery_payment_status, delivery_collection_timing, currency_code, submitted_at, created_at, fulfillment_recipients(recipient_name, city, postal_code, country_code), fulfillment_items(quantity, product_name_snapshot), fulfillment_charges(charge_type, description, gross_amount_minor), shipments(tracking_number, status)',
         )
         .order('created_at', { ascending: false });
-      if (!canReadAll(actor)) {
+      if (scoped) request = request.in('id', scoped);
+      else if (!actor.permissions.includes('admin.access')) {
         request = request.eq('reseller_profile_id', actor.reseller?.id ?? '00000000-0000-0000-0000-000000000000');
       }
       if (query.status) request = request.eq('status', query.status);
@@ -140,7 +158,7 @@ export function fulfillmentRouter(env: ApiEnv, resolveActor?: AuthResolver) {
         .eq('id', req.params.id)
         .maybeSingle();
       if (error) throw new AppError(409, 'CONFLICT', 'The fulfillment request could not be loaded.');
-      if (!data || (!canReadAll(actor) && data.reseller_profile_id !== actor.reseller?.id)) {
+      if (!data || !(await canReadRequest(env, actor, data.id, data.reseller_profile_id))) {
         throw new AppError(404, 'NOT_FOUND', 'Fulfillment request not found.');
       }
       res.json({ data: presentFulfillment(data, true) });
@@ -163,7 +181,7 @@ export function fulfillmentRouter(env: ApiEnv, resolveActor?: AuthResolver) {
         .eq('id', id)
         .maybeSingle();
       if (error) throw new AppError(409, 'CONFLICT', 'The parcel could not be loaded.');
-      if (!data || (!canReadAll(actor) && data.reseller_profile_id !== actor.reseller?.id)) {
+      if (!data || !(await canReadRequest(env, actor, data.id, data.reseller_profile_id))) {
         throw new AppError(404, 'NOT_FOUND', 'Fulfillment request not found.');
       }
       res.json({ data: packingSlip(data) });
@@ -329,8 +347,18 @@ export function fulfillmentRouter(env: ApiEnv, resolveActor?: AuthResolver) {
   return router;
 }
 
-function canReadAll(actor: Actor) {
-  return actor.permissions.includes('admin.access') || actor.permissions.includes('warehouse.access');
+async function warehouseRequestIds(env: ApiEnv, actor: Actor) {
+  if (actor.permissions.includes('admin.access') || !actor.permissions.includes('warehouse.access')) return null;
+  return assignedFulfillmentIds(env, actor.profileId);
+}
+
+async function canReadRequest(env: ApiEnv, actor: Actor, requestId: string, resellerProfileId: string) {
+  if (actor.permissions.includes('admin.access')) return true;
+  if (actor.permissions.includes('warehouse.access')) {
+    const ids = await assignedFulfillmentIds(env, actor.profileId);
+    return ids.includes(requestId);
+  }
+  return resellerProfileId === actor.reseller?.id;
 }
 
 function uuidParam(value: string) {

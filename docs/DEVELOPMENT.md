@@ -1,6 +1,6 @@
 # Development plan
 
-Status: Phase 9 warehouse status steps are in the repository. Stripe, the 30-minute hold, and UK tracked stay temporary. No delivery price is stored. Cancellation is still closed.
+Status: Phases 0 to 12 are in the repository. Stripe, the 30-minute hold, and UK tracked stay temporary. No delivery price is stored. Cancellation, email, and SMS stay closed. The live host is Render. See `docs/RUNBOOK.md`.
 
 ## Read this first
 

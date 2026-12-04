@@ -1,4 +1,4 @@
-import { resellerProfileSchema, type ResellerProfileInput } from '@sa/contracts';
+import { formatPence, resellerProfileSchema, type ResellerProfileInput } from '@sa/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { useForm } from 'react-hook-form';
@@ -11,6 +11,12 @@ export function ResellerDeskPage() {
   const queryClient = useQueryClient();
   const me = useQuery({ queryKey: ['me'], queryFn: fetchMe });
   const profile = me.data?.data.reseller;
+  const overview = useQuery({
+    queryKey: ['reseller-overview'],
+    queryFn: () =>
+      apiFetch<{ data: { openAllocations: number; openFulfillments: number; amountDueMinor: number } }>('/reports/overview'),
+    enabled: profile?.status === 'active',
+  });
   const form = useForm<ResellerProfileInput>({
     resolver: zodFormResolver(resellerProfileSchema),
     defaultValues: {
@@ -85,6 +91,11 @@ export function ResellerDeskPage() {
           : 'Your account is active. Reserve stock for 72 hours, or purchase and pay the full wholesale amount with Stripe. UK tracked is available once an admin saves a delivery price.'}
       </p>
       <DeskNav links={[...resellerDeskLinks, { to: '/catalog', label: 'Catalog' }]} />
+      {overview.data ? (
+        <p className="mt-4 text-ink/75">
+          Open paid stock {overview.data.data.openAllocations}. Open sends {overview.data.data.openFulfillments}. Amount due to SA Reseller {formatPence(overview.data.data.amountDueMinor)}.
+        </p>
+      ) : null}
       <form className="mt-8 grid gap-4" onSubmit={form.handleSubmit((values) => save.mutate(values))}>
         <label className="text-sm">
           Business name

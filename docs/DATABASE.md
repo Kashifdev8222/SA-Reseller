@@ -599,12 +599,12 @@ Failed-delivery charges are not stored in `return_requests`. They are `fulfillme
 | `currency_symbol` | BD-03. Value `£` |
 | `locale` | BD-03. Value `en-GB` |
 | `reservation_hours` | BD-04. One seeded policy value, `72`. Not editable |
-| `checkout_hold_minutes` | BD-25. Unset. No duration is seeded |
+| `checkout_hold_minutes` | BD-25. Temporary value 30 until it is confirmed |
 | `delivery_collection_timing` | Unset. Allowed future values are `before_fulfillment_confirmation`, `before_dispatch`, `after_outcome`, and `invoiced_separately`. Null does not mean the delivery fee was paid with the wholesale purchase |
 | `legal_entity` | BD-20. Still unset |
 | `cancellation_policy` | BD-10. Still unset |
 | `discount_policy` | BD-12. Still unset |
-| `notification_channels` | BD-17. Still unset |
+| `notification_channels` | BD-17. Still unset. Notices are in-app only |
 | `recipient_retention` | BD-18. Still unset |
 
 There is no `storage_policy`, `cod_enabled`, packing-charge key, or exchange-rate key. Reseller branding is stored on `reseller_profiles`, not as a neutral sender name.

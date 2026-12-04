@@ -85,6 +85,12 @@ async function withServer(run: (base: string) => Promise<void>) {
   }
 }
 
+async function get(base: string, path: string, token?: string) {
+  return fetch(`${base}/api/v1${path}`, {
+    headers: token ? { authorization: `Bearer ${token}` } : {},
+  });
+}
+
 async function post(base: string, path: string, token?: string) {
   return fetch(`${base}/api/v1${path}`, {
     method: 'POST',
@@ -216,6 +222,26 @@ test('a stock adjustment without a reason is rejected', async () => {
     const body = await response.json();
     assert.equal(response.status, 400);
     assert.equal(body.error.code, 'VALIDATION_ERROR');
+  });
+});
+
+test('a reseller cannot read the admin or warehouse reports', async () => {
+  await withServer(async (base) => {
+    const admin = await get(base, '/admin/reports/overview', 'active');
+    const warehouse = await get(base, '/warehouse/reports/overview', 'active');
+    const activity = await get(base, '/admin/activity', 'active');
+    assert.equal(admin.status, 403);
+    assert.equal(warehouse.status, 403);
+    assert.equal(activity.status, 403);
+  });
+});
+
+test('notices require a sign-in', async () => {
+  await withServer(async (base) => {
+    const response = await get(base, '/notifications');
+    const body = await response.json();
+    assert.equal(response.status, 401);
+    assert.equal(body.error.code, 'UNAUTHENTICATED');
   });
 });
 

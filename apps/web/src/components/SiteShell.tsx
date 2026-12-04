@@ -203,6 +203,9 @@ function AccountLinks({
 
   return (
     <div className="flex flex-wrap items-center gap-4">
+      <Link to="/notices" onClick={onNavigate}>
+        Notices
+      </Link>
       {roles.includes('reseller') ? (
         <Link to="/app" onClick={onNavigate}>
           Reseller desk
