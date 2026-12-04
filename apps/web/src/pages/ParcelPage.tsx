@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
-import { ApiError, apiFetch, fetchMe } from '../lib/api';
+import { useAccount } from '../lib/account';
+import { ApiError, apiFetch } from '../lib/api';
 
 type Slip = {
   kind: 'reseller_branded' | 'operational';
@@ -23,7 +24,7 @@ type Slip = {
 
 export function ParcelPage() {
   const { id = '' } = useParams();
-  const me = useQuery({ queryKey: ['me'], queryFn: fetchMe });
+  const me = useAccount();
   const slip = useQuery({
     queryKey: ['packing-slip', id],
     queryFn: () => apiFetch<{ data: Slip }>(`/fulfillment-requests/${id}/packing-slip`),

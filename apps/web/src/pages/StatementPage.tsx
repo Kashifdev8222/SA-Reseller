@@ -2,7 +2,8 @@ import { formatPence } from '@sa/contracts';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { DeskNav, resellerDeskLinks } from '../components/DeskNav';
-import { ApiError, apiFetch, fetchMe } from '../lib/api';
+import { useAccount } from '../lib/account';
+import { ApiError, apiFetch } from '../lib/api';
 
 type Payment = { id: string; amountMinor: number; status: string; createdAt: string };
 type Invoice = { id: string; number: string; status: string; grossMinor: number; vatMinor: number; issuedAt: string };
@@ -13,7 +14,7 @@ function when(value: string) {
 }
 
 export function StatementPage() {
-  const me = useQuery({ queryKey: ['me'], queryFn: fetchMe });
+  const me = useAccount();
   const canRead = me.data?.data.permissions.includes('payment.read') ?? false;
   const payments = useQuery({
     queryKey: ['payments'],

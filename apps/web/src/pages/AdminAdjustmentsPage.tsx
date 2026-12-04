@@ -1,13 +1,14 @@
 import { formatPence } from '@sa/contracts';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { adminDeskLinks, DeskNav } from '../components/DeskNav';
-import { ApiError, apiFetch, fetchMe } from '../lib/api';
+import { useAccount } from '../lib/account';
+import { ApiError, apiFetch } from '../lib/api';
 import { signedPoundsToPence } from '../lib/money';
 
 export function AdminAdjustmentsPage() {
   const queryClient = useQueryClient();
-  const me = useQuery({ queryKey: ['me'], queryFn: fetchMe });
+  const me = useAccount();
   const allowed = me.data?.data.permissions.includes('payment.refund') ?? false;
   const [link, setLink] = useState<'purchase' | 'fulfillment'>('purchase');
   const [reference, setReference] = useState('');

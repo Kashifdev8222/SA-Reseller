@@ -7,7 +7,8 @@ import { Link } from 'react-router-dom';
 import type { z } from 'zod';
 import { adminDeskLinks } from '../components/DeskNav';
 import { DeskFrame, DeskWelcome, StatCard, deskGreeting } from '../components/DeskFrame';
-import { ApiError, apiFetch, fetchMe } from '../lib/api';
+import { useAccount } from '../lib/account';
+import { ApiError, apiFetch } from '../lib/api';
 import { zodFormResolver } from '../lib/form';
 
 type ResellerRow = {
@@ -22,7 +23,7 @@ type InviteInput = z.infer<typeof staffInviteSchema>;
 
 export function AdminDeskPage() {
   const queryClient = useQueryClient();
-  const me = useQuery({ queryKey: ['me'], queryFn: fetchMe });
+  const me = useAccount();
   const permissions = me.data?.data.permissions ?? [];
   const canReview = permissions.includes('identity.reseller.review');
   const canInvite = permissions.includes('identity.staff.manage');

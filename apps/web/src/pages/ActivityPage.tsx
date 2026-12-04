@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { DeskNav, adminDeskLinks } from '../components/DeskNav';
-import { ApiError, apiFetch, fetchMe } from '../lib/api';
+import { useAccount } from '../lib/account';
+import { ApiError, apiFetch } from '../lib/api';
 
 type Row = {
   id: string;
@@ -14,7 +15,7 @@ function when(value: string) {
 }
 
 export function ActivityPage() {
-  const me = useQuery({ queryKey: ['me'], queryFn: fetchMe });
+  const me = useAccount();
   const allowed = me.data?.data.permissions.includes('audit.read') ?? false;
   const rows = useQuery({
     queryKey: ['activity'],

@@ -6,12 +6,13 @@ import { Link } from 'react-router-dom';
 import { Boxes, Package, Truck } from 'lucide-react';
 import { resellerDeskLinks } from '../components/DeskNav';
 import { DeskFrame, DeskWelcome, StatCard, deskGreeting } from '../components/DeskFrame';
-import { ApiError, apiFetch, fetchMe } from '../lib/api';
+import { useAccount } from '../lib/account';
+import { ApiError, apiFetch } from '../lib/api';
 import { zodFormResolver } from '../lib/form';
 
 export function ResellerDeskPage() {
   const queryClient = useQueryClient();
-  const me = useQuery({ queryKey: ['me'], queryFn: fetchMe });
+  const me = useAccount();
   const profile = me.data?.data.reseller;
   const active = profile?.status === 'active';
   const permissions = me.data?.data.permissions ?? [];

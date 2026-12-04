@@ -2,7 +2,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { adminDeskLinks, DeskNav } from '../components/DeskNav';
-import { ApiError, apiFetch, fetchMe } from '../lib/api';
+import { useAccount } from '../lib/account';
+import { ApiError, apiFetch } from '../lib/api';
 
 type Warehouse = { id: string; name: string; code: string; isDefault: boolean };
 type VariantChoice = { id: string; sku: string; productName: string };
@@ -21,7 +22,7 @@ type Balance = {
 
 export function AdminStockPage() {
   const queryClient = useQueryClient();
-  const me = useQuery({ queryKey: ['me'], queryFn: fetchMe });
+  const me = useAccount();
   const canRead = me.data?.data.permissions.includes('inventory.read') ?? false;
   const canWrite = me.data?.data.permissions.includes('inventory.write') ?? false;
   const warehouses = useQuery({

@@ -2,7 +2,8 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Clock, Menu, PoundSterling, Search, Warehouse, X } from 'lucide-react';
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
-import { apiFetch, fetchMe } from '../lib/api';
+import { useAccount } from '../lib/account';
+import { apiFetch } from '../lib/api';
 import { defaultCatalogKey, fetchDefaultCatalog } from '../lib/catalog';
 import { useSession } from '../lib/session';
 import { getBrowserSupabase } from '../lib/supabase';
@@ -22,7 +23,7 @@ export function SiteShell() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { session } = useSession();
-  const me = useQuery({ queryKey: ['me'], queryFn: fetchMe, enabled: Boolean(session) });
+  const me = useAccount();
   const categories = useQuery({
     queryKey: ['categories'],
     queryFn: () => apiFetch<{ data: Category[] }>('/catalog/categories'),
@@ -35,6 +36,7 @@ export function SiteShell() {
   const roles = me.data?.data.roles ?? [];
 
   async function signOut() {
+    queryClient.clear();
     await getBrowserSupabase()?.auth.signOut();
     setOpen(false);
     navigate('/');

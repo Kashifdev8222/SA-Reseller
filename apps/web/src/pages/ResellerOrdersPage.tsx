@@ -3,7 +3,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { DeskNav, resellerDeskLinks } from '../components/DeskNav';
-import { ApiError, apiFetch, fetchMe } from '../lib/api';
+import { useAccount } from '../lib/account';
+import { ApiError, apiFetch } from '../lib/api';
 
 type Reservation = {
   id: string;
@@ -37,7 +38,7 @@ export function ResellerOrdersPage() {
   const [params] = useSearchParams();
   const payment = params.get('payment');
   const [checkoutNotice, setCheckoutNotice] = useState('');
-  const me = useQuery({ queryKey: ['me'], queryFn: fetchMe });
+  const me = useAccount();
   const active = me.data?.data.reseller?.status === 'active';
   const reservations = useQuery({
     queryKey: ['reservations'],

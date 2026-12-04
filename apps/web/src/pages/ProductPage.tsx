@@ -3,7 +3,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ProductPhoto } from '../components/ProductPhoto';
-import { ApiError, apiFetch, fetchMe } from '../lib/api';
+import { useAccount } from '../lib/account';
+import { ApiError, apiFetch } from '../lib/api';
 import { useSession } from '../lib/session';
 
 type Variant = {
@@ -35,7 +36,7 @@ export function ProductPage() {
   const queryClient = useQueryClient();
   const [quantity, setQuantity] = useState(1);
   const [notice, setNotice] = useState('');
-  const me = useQuery({ queryKey: ['me'], queryFn: fetchMe, enabled: Boolean(session) });
+  const me = useAccount();
   const product = useQuery({
     queryKey: ['product', slug, Boolean(session)],
     queryFn: () => apiFetch<{ data: Product }>(`/catalog/products/${slug}`),

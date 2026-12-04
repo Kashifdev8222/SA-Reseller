@@ -118,6 +118,37 @@ select.field {
   outline: none;
 }
 
+.desk {
+  font-family: 'DM Sans', 'Plus Jakarta Sans', 'Segoe UI', sans-serif;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.desk h1,
+.desk h2,
+.desk h3 {
+  letter-spacing: -0.03em;
+}
+
+.desk .field {
+  border-radius: 0.55rem;
+  border: 1px solid #e2e6ee;
+  padding: 0.45rem 0.7rem;
+  font-size: 0.875rem;
+  background: #fff;
+}
+
+.desk textarea.field,
+.desk select.field {
+  border-radius: 0.55rem;
+}
+
+.desk .btn {
+  padding: 0.45rem 0.85rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
 .search-bar button {
   height: 42px;
   flex: none;

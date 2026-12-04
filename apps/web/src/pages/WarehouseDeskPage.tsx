@@ -2,7 +2,8 @@ import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { DeskFrame, DeskWelcome, StatCard, deskGreeting } from '../components/DeskFrame';
 import { ClipboardList, Package, Truck } from 'lucide-react';
-import { ApiError, apiFetch, fetchMe } from '../lib/api';
+import { useAccount } from '../lib/account';
+import { ApiError, apiFetch } from '../lib/api';
 
 type RequestRow = {
   id: string;
@@ -16,7 +17,7 @@ const packing = new Set(['packing', 'packed']);
 const dispatch = new Set(['ready_for_dispatch', 'dispatched', 'in_transit']);
 
 export function WarehouseDeskPage() {
-  const me = useQuery({ queryKey: ['me'], queryFn: fetchMe });
+  const me = useAccount();
   const allowed = me.data?.data.permissions.includes('warehouse.access') ?? false;
   const canMove = me.data?.data.permissions.includes('fulfillment.transition') ?? false;
   const overview = useQuery({

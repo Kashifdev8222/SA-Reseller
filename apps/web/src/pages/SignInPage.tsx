@@ -1,4 +1,5 @@
 import { signInFormSchema, type SignInFormInput } from '@sa/contracts';
+import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Link, useNavigate } from 'react-router-dom';
@@ -12,6 +13,7 @@ import { useSession } from '../lib/session';
 
 export function SignInPage() {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const { configured } = useSession();
   const [formError, setFormError] = useState('');
   const form = useForm<SignInFormInput>({
@@ -35,8 +37,10 @@ export function SignInPage() {
       );
       return;
     }
+    queryClient.clear();
     try {
       const me = await fetchMe();
+      if (me.data.id) queryClient.setQueryData(['me', me.data.id], me);
       navigate(homeFor(me.data));
     } catch {
       navigate('/app');

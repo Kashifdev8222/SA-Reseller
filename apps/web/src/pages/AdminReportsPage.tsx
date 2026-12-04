@@ -1,7 +1,8 @@
 import { formatPence } from '@sa/contracts';
 import { useQuery } from '@tanstack/react-query';
 import { DeskNav, adminDeskLinks } from '../components/DeskNav';
-import { ApiError, apiFetch, fetchMe } from '../lib/api';
+import { useAccount } from '../lib/account';
+import { ApiError, apiFetch } from '../lib/api';
 
 type Overview = {
   stockOnHand: number;
@@ -13,7 +14,7 @@ type Overview = {
 };
 
 export function AdminReportsPage() {
-  const me = useQuery({ queryKey: ['me'], queryFn: fetchMe });
+  const me = useAccount();
   const overview = useQuery({
     queryKey: ['admin-overview'],
     queryFn: () => apiFetch<{ data: Overview }>('/admin/reports/overview'),

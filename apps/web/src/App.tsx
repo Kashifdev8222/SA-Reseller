@@ -1,4 +1,5 @@
-import { type ReactNode } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { type ReactNode, useEffect, useRef } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { DeskShell } from './components/DeskShell';
 import { SiteShell } from './components/SiteShell';
@@ -28,6 +29,25 @@ import { WarehouseReportsPage } from './pages/WarehouseReportsPage';
 import { WarehouseQueuePage } from './pages/WarehouseQueuePage';
 import { WarehouseTrackingPage } from './pages/WarehouseTrackingPage';
 
+function AccountCache() {
+  const { ready, session } = useSession();
+  const queryClient = useQueryClient();
+  const seen = useRef<string | null | undefined>(undefined);
+  useEffect(() => {
+    if (!ready) return;
+    const next = session?.user.id ?? null;
+    if (seen.current === undefined) {
+      seen.current = next;
+      return;
+    }
+    if (seen.current !== next) {
+      queryClient.clear();
+      seen.current = next;
+    }
+  }, [ready, session?.user.id, queryClient]);
+  return null;
+}
+
 function RequireSession({ children }: { children: ReactNode }) {
   const { ready, session } = useSession();
   if (!ready) return <section className="mx-auto max-w-3xl px-4 py-16">Checking your session…</section>;
@@ -37,6 +57,8 @@ function RequireSession({ children }: { children: ReactNode }) {
 
 export function App() {
   return (
+    <>
+    <AccountCache />
     <Routes>
       <Route element={<SiteShell />}>
         <Route index element={<HomePage />} />
@@ -79,5 +101,6 @@ export function App() {
         <Route path="warehouse/tracking" element={<WarehouseTrackingPage />} />
       </Route>
     </Routes>
+    </>
   );
 }

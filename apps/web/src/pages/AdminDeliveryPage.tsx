@@ -2,7 +2,8 @@ import { formatPence } from '@sa/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { adminDeskLinks, DeskNav } from '../components/DeskNav';
-import { ApiError, apiFetch, fetchMe } from '../lib/api';
+import { useAccount } from '../lib/account';
+import { ApiError, apiFetch } from '../lib/api';
 import { poundsToPence } from '../lib/money';
 
 type Method = { id: string; name: string; code: string; isActive: boolean };
@@ -29,7 +30,7 @@ function codeFrom(name: string) {
 
 export function AdminDeliveryPage() {
   const queryClient = useQueryClient();
-  const me = useQuery({ queryKey: ['me'], queryFn: fetchMe });
+  const me = useAccount();
   const permissions = me.data?.data.permissions ?? [];
   const canShip = permissions.includes('shipping.manage');
   const canPrice = permissions.includes('pricing.manage');

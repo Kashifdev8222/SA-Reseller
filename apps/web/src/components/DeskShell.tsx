@@ -1,9 +1,8 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { Menu, X } from 'lucide-react';
 import { useState } from 'react';
 import { Link, NavLink, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { fetchMe } from '../lib/api';
-import { useSession } from '../lib/session';
+import { useAccount } from '../lib/account';
 import { getBrowserSupabase } from '../lib/supabase';
 import { Logo } from './Logo';
 import { adminDeskLinks, resellerDeskLinks, warehouseDeskLinks, type DeskLink } from './DeskNav';
@@ -12,8 +11,8 @@ export function DeskShell() {
   const [open, setOpen] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();
-  const { session } = useSession();
-  const me = useQuery({ queryKey: ['me'], queryFn: fetchMe, enabled: Boolean(session) });
+  const queryClient = useQueryClient();
+  const me = useAccount();
   const account = me.data?.data;
   const permissions = account?.permissions ?? [];
   const onVendorRoutes = location.pathname === '/app' || location.pathname.startsWith('/app/');
@@ -38,6 +37,7 @@ export function DeskShell() {
   const initial = (business || name).slice(0, 1).toUpperCase();
 
   async function signOut() {
+    queryClient.clear();
     await getBrowserSupabase()?.auth.signOut();
     navigate('/');
   }
@@ -57,7 +57,7 @@ export function DeskShell() {
   }, []);
 
   return (
-    <div className="min-h-screen bg-[#f3f5f8] text-ink lg:grid lg:grid-cols-[248px_minmax(0,1fr)]">
+    <div className="desk min-h-screen bg-[#f3f5f8] text-ink lg:grid lg:grid-cols-[248px_minmax(0,1fr)]">
       {open ? <button type="button" className="fixed inset-0 z-30 bg-black/40 lg:hidden" aria-label="Close menu" onClick={() => setOpen(false)} /> : null}
       <aside className={`${open ? 'fixed inset-y-0 left-0 z-40 flex' : 'hidden'} w-[248px] flex-col border-r border-line bg-white lg:sticky lg:top-0 lg:flex lg:h-screen`}>
         <div className="flex items-center justify-between border-b border-line px-4 py-4">

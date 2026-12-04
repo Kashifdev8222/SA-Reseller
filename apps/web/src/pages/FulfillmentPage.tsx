@@ -3,7 +3,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { DeskNav, resellerDeskLinks } from '../components/DeskNav';
-import { ApiError, apiFetch, fetchMe } from '../lib/api';
+import { useAccount } from '../lib/account';
+import { ApiError, apiFetch } from '../lib/api';
 
 type Allocation = {
   id: string;
@@ -60,7 +61,7 @@ const emptyRecipient = {
 
 export function FulfillmentPage() {
   const queryClient = useQueryClient();
-  const me = useQuery({ queryKey: ['me'], queryFn: fetchMe });
+  const me = useAccount();
   const active = me.data?.data.reseller?.status === 'active';
   const allocations = useQuery({
     queryKey: ['allocations'],

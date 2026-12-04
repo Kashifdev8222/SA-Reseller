@@ -27,7 +27,7 @@ export function DeskWelcome({
     <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-line bg-white px-5 py-4 shadow-[0_1px_2px_rgba(17,17,17,0.04)]">
       <div className="min-w-0">
         <p className="text-sm text-ink/55">{greeting}</p>
-        <h1 className="mt-0.5 text-[1.65rem]">{title}</h1>
+        <h1 className="mt-0.5 text-xl">{title}</h1>
         <p className="mt-1 max-w-2xl text-sm leading-relaxed text-ink/60">{detail}</p>
       </div>
       {action}

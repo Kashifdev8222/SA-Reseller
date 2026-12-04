@@ -1,7 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ApiError, apiFetch, fetchMe } from '../lib/api';
+import { useAccount } from '../lib/account';
+import { ApiError, apiFetch } from '../lib/api';
 
 type RequestRow = {
   id: string;
@@ -30,7 +31,7 @@ function label(status: string) {
 
 export function WarehouseQueuePage() {
   const queryClient = useQueryClient();
-  const me = useQuery({ queryKey: ['me'], queryFn: fetchMe });
+  const me = useAccount();
   const allowed = me.data?.data.permissions.includes('fulfillment.transition') ?? false;
   const requests = useQuery({
     queryKey: ['fulfillment-requests', 'queue'],
