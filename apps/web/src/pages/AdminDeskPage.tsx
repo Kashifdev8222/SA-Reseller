@@ -158,16 +158,26 @@ export function AdminDeskPage() {
                       {row.status}
                     </span>
                   </td>
-                  <td className="space-x-2 px-4 py-3 text-right">
-                    <button type="button" className="btn px-3 py-1 text-sm" onClick={() => review.mutate({ id: row.id, action: 'approve' })}>
-                      Approve
-                    </button>
-                    <button type="button" className="btn btn-ghost px-3 py-1 text-sm" onClick={() => review.mutate({ id: row.id, action: 'reject' })}>
-                      Reject
-                    </button>
-                    <button type="button" className="btn btn-ghost px-3 py-1 text-sm" onClick={() => review.mutate({ id: row.id, action: 'suspend' })}>
-                      Suspend
-                    </button>
+                  <td className="px-4 py-3 text-right">
+                    <div className="flex flex-wrap justify-end gap-2">
+                      {row.status === 'active' ? (
+                        <span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-ok">Approved</span>
+                      ) : (
+                        <button type="button" className="btn px-3 py-1 text-sm" disabled={review.isPending} onClick={() => review.mutate({ id: row.id, action: 'approve' })}>
+                          {row.status === 'suspended' ? 'Approve again' : 'Approve'}
+                        </button>
+                      )}
+                      {row.status === 'pending' ? (
+                        <button type="button" className="btn btn-ghost px-3 py-1 text-sm" disabled={review.isPending} onClick={() => review.mutate({ id: row.id, action: 'reject' })}>
+                          Reject
+                        </button>
+                      ) : null}
+                      {row.status === 'active' ? (
+                        <button type="button" className="btn btn-ghost px-3 py-1 text-sm" disabled={review.isPending} onClick={() => review.mutate({ id: row.id, action: 'suspend' })}>
+                          Suspend
+                        </button>
+                      ) : null}
+                    </div>
                   </td>
                 </tr>
               ))}

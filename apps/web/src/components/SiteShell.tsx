@@ -12,6 +12,7 @@ import { Logo } from './Logo';
 type Category = { id: string; name: string; slug: string };
 
 const shopLinks = [
+  { to: '/', label: 'Home', end: true },
   { to: '/catalog', label: 'Catalog' },
   { to: '/how-it-works', label: 'How it works' },
   { to: '/about', label: 'About' },
@@ -71,6 +72,7 @@ export function SiteShell() {
               <NavLink
                 key={link.to}
                 to={link.to}
+                end={link.end}
                 className={({ isActive }) =>
                   isActive
                     ? 'rounded-full bg-mist px-3.5 py-2 text-sm font-semibold'
@@ -125,7 +127,10 @@ export function SiteShell() {
         </form>
         <nav className="hidden border-t border-line bg-white md:block">
           <div className="mx-auto flex max-w-7xl items-center gap-x-6 overflow-x-auto px-4 py-2.5 text-sm">
-            <Link to="/catalog" className="shrink-0 font-semibold">
+            <Link to="/" className="shrink-0 font-semibold">
+              Home
+            </Link>
+            <Link to="/catalog" className="shrink-0 font-medium text-ink/55 hover:text-ink">
               All products
             </Link>
             <Link to="/how-it-works" className="shrink-0 font-medium text-ink/55 hover:text-ink">
@@ -178,6 +183,7 @@ export function SiteShell() {
               </p>
             </div>
             <FooterColumn title="Shop">
+              <FooterLink to="/">Home</FooterLink>
               <FooterLink to="/catalog">All products</FooterLink>
               <FooterLink to="/how-it-works">How an order is sent</FooterLink>
               <FooterLink to="/about">About the warehouse</FooterLink>

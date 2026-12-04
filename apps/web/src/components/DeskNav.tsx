@@ -3,6 +3,7 @@ import {
   Bell,
   Boxes,
   ClipboardList,
+  House,
   LayoutDashboard,
   MapPin,
   Package,
@@ -22,6 +23,7 @@ export type DeskLink = {
 };
 
 export const adminDeskLinks: DeskLink[] = [
+  { to: '/', label: 'Home', end: true, group: 'Overview', icon: House },
   { to: '/admin', label: 'Dashboard', end: true, group: 'Overview', icon: LayoutDashboard },
   { to: '/admin/catalog', label: 'Products', group: 'Catalog', icon: Package },
   { to: '/admin/stock', label: 'Stock', group: 'Catalog', icon: Boxes },
@@ -33,6 +35,7 @@ export const adminDeskLinks: DeskLink[] = [
 ];
 
 export const warehouseDeskLinks: DeskLink[] = [
+  { to: '/', label: 'Home', end: true, group: 'Overview', icon: House },
   { to: '/warehouse', label: 'Dashboard', end: true, group: 'Overview', icon: LayoutDashboard },
   { to: '/warehouse/queue', label: 'Pick, pack and dispatch', group: 'Floor', icon: ClipboardList },
   { to: '/warehouse/tracking', label: 'Tracking', group: 'Floor', icon: MapPin },
@@ -41,6 +44,7 @@ export const warehouseDeskLinks: DeskLink[] = [
 ];
 
 export const resellerDeskLinks: DeskLink[] = [
+  { to: '/', label: 'Home', end: true, group: 'Overview', icon: House },
   { to: '/app', label: 'Dashboard', end: true, group: 'Overview', icon: LayoutDashboard },
   { to: '/catalog', label: 'Products', group: 'Orders', icon: Package },
   { to: '/app/orders', label: 'Reserve and pay', group: 'Orders', icon: Boxes },

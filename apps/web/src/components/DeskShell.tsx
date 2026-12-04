@@ -16,7 +16,8 @@ export function DeskShell() {
   const account = me.data?.data;
   const permissions = account?.permissions ?? [];
   const onVendorRoutes = location.pathname === '/app' || location.pathname.startsWith('/app/');
-  const desk = location.pathname.startsWith('/admin')
+  const ownerOnDispatch = permissions.includes('admin.access') && location.pathname.startsWith('/warehouse/queue');
+  const desk = location.pathname.startsWith('/admin') || ownerOnDispatch
     ? 'admin'
     : location.pathname.startsWith('/warehouse')
       ? 'warehouse'
@@ -116,7 +117,7 @@ export function DeskShell() {
             </Link>
           ) : null}
           <Link className="rounded-lg px-3 py-2 font-medium text-ink/60 hover:bg-mist" to="/" onClick={() => setOpen(false)}>
-            View the shop
+            Home
           </Link>
         </div>
       </aside>
