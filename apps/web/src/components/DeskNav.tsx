@@ -1,19 +1,21 @@
 import { NavLink } from 'react-router-dom';
 
 export const adminDeskLinks = [
-  { to: '/admin', label: 'Resellers', end: true },
-  { to: '/admin/catalog', label: 'Catalog' },
+  { to: '/admin', label: 'Dashboard', end: true },
+  { to: '/admin/catalog', label: 'Products' },
   { to: '/admin/stock', label: 'Stock' },
-  { to: '/admin/delivery', label: 'Delivery' },
-  { to: '/admin/adjustments', label: 'Adjustments' },
+  { to: '/admin/delivery', label: 'Delivery price' },
+  { to: '/warehouse/queue', label: 'Dispatch' },
   { to: '/admin/reports', label: 'Reports' },
   { to: '/admin/activity', label: 'Activity' },
+  { to: '/admin/adjustments', label: 'Adjustments' },
 ];
 
 export const resellerDeskLinks = [
-  { to: '/app', label: 'Profile', end: true },
-  { to: '/app/orders', label: 'Reservations' },
-  { to: '/app/fulfillment', label: 'Fulfillment' },
+  { to: '/app', label: 'Dashboard', end: true },
+  { to: '/catalog', label: 'Products' },
+  { to: '/app/orders', label: 'Reserve and pay' },
+  { to: '/app/fulfillment', label: 'Send to customer' },
   { to: '/app/statement', label: 'Statement' },
   { to: '/notices', label: 'Notices' },
 ];

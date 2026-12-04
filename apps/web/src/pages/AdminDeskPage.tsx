@@ -1,9 +1,10 @@
-import { staffInviteSchema } from '@sa/contracts';
+import { formatPence, staffInviteSchema } from '@sa/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import type { z } from 'zod';
-import { adminDeskLinks, DeskNav } from '../components/DeskNav';
+import { adminDeskLinks } from '../components/DeskNav';
+import { DeskFrame, StatCard } from '../components/DeskFrame';
 import { ApiError, apiFetch, fetchMe } from '../lib/api';
 import { zodFormResolver } from '../lib/form';
 
@@ -23,6 +24,21 @@ export function AdminDeskPage() {
   const permissions = me.data?.data.permissions ?? [];
   const canReview = permissions.includes('identity.reseller.review');
   const canInvite = permissions.includes('identity.staff.manage');
+  const overview = useQuery({
+    queryKey: ['admin-overview'],
+    queryFn: () =>
+      apiFetch<{
+        data: {
+          stockOnHand: number;
+          openReservations: number;
+          purchasesAwaitingPayment: number;
+          purchasesConfirmed: number;
+          fulfillmentByStatus: Record<string, number>;
+          recordedRevenueMinor: number;
+        };
+      }>('/admin/reports/overview'),
+    enabled: permissions.includes('report.admin'),
+  });
   const resellers = useQuery({
     queryKey: ['admin-resellers'],
     queryFn: () => apiFetch<{ data: ResellerRow[] }>('/admin/resellers'),
@@ -44,39 +60,63 @@ export function AdminDeskPage() {
     );
   }
 
+  const stats = overview.data?.data;
+  const queueCount = stats
+    ? Object.values(stats.fulfillmentByStatus).reduce((sum, count) => sum + count, 0)
+    : 0;
+  const pending = (resellers.data?.data ?? []).filter((row) => row.status === 'pending').length;
+
   return (
-    <section className="mx-auto max-w-5xl px-4 py-16">
-      <p className="text-sm tracking-[0.16em] text-pine uppercase">Admin</p>
-      <h1 className="mt-2 text-5xl text-pine-deep">Resellers and staff</h1>
-      <DeskNav links={adminDeskLinks} />
+    <DeskFrame kicker="Owner" title="Dashboard" links={adminDeskLinks}>
+      <p className="mt-3 max-w-2xl text-ink/70">
+        Products, vendor accounts, wholesale payment, and delivery. Packing is done in the warehouse and has no separate charge. Set a delivery price before a parcel can be confirmed.
+      </p>
+      <div className="mt-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <StatCard label="Stock on hand" value={stats ? String(stats.stockOnHand) : '—'} hint="Units in the warehouse" />
+        <StatCard label="Open reservations" value={stats ? String(stats.openReservations) : '—'} hint="Held for 72 hours" />
+        <StatCard label="Awaiting payment" value={stats ? String(stats.purchasesAwaitingPayment) : '—'} hint="Not allocated until Stripe pays" />
+        <StatCard label="Recorded revenue" value={stats ? formatPence(stats.recordedRevenueMinor) : '—'} hint="Wholesale paid to RA Reseller" />
+      </div>
+      <div className="mt-3 grid gap-3 sm:grid-cols-2">
+        <StatCard label="Confirmed purchases" value={stats ? String(stats.purchasesConfirmed) : '—'} hint="Paid and allocated" />
+        <StatCard label="Sends in progress" value={stats ? String(queueCount) : '—'} hint={pending ? `${pending} vendor application${pending === 1 ? '' : 's'} waiting` : 'Vendor applications are up to date'} />
+      </div>
+      {overview.isError ? (
+        <p className="mt-4 text-sm text-clay">{overview.error instanceof ApiError ? overview.error.message : 'The figures could not be loaded.'}</p>
+      ) : null}
+
       {canReview ? (
-        <div className="mt-8 overflow-x-auto">
+        <div className="mt-8 overflow-x-auto rounded-3xl border border-line bg-white">
+          <div className="border-b border-line px-4 py-4">
+            <h2 className="text-2xl">Vendor accounts</h2>
+            <p className="mt-1 text-sm text-ink/60">Approve an account before that vendor can reserve, pay, or send.</p>
+          </div>
           <table className="w-full text-left text-sm">
             <thead>
-              <tr className="border-b border-line">
-                <th className="py-2">Business</th>
-                <th>Contact</th>
-                <th>Status</th>
-                <th> </th>
+              <tr className="border-b border-line text-ink/55">
+                <th className="px-4 py-2 font-medium">Business</th>
+                <th className="px-4 py-2 font-medium">Contact</th>
+                <th className="px-4 py-2 font-medium">Status</th>
+                <th className="px-4 py-2 font-medium"> </th>
               </tr>
             </thead>
             <tbody>
               {resellers.isError ? (
                 <tr>
-                  <td colSpan={4} className="py-3 text-clay">
-                    {resellers.error instanceof ApiError ? resellers.error.message : 'Resellers could not be loaded.'}
+                  <td colSpan={4} className="px-4 py-3 text-clay">
+                    {resellers.error instanceof ApiError ? resellers.error.message : 'Vendors could not be loaded.'}
                   </td>
                 </tr>
               ) : null}
               {(resellers.data?.data ?? []).map((row) => (
-                <tr key={row.id} className="border-b border-line">
-                  <td className="py-3">
-                    <div>{row.businessName}</div>
+                <tr key={row.id} className="border-b border-line last:border-0">
+                  <td className="px-4 py-3">
+                    <div className="font-medium">{row.businessName}</div>
                     <div className="text-ink/60">{row.email}</div>
                   </td>
-                  <td>{row.contactName}</td>
-                  <td className="capitalize">{row.status}</td>
-                  <td className="space-x-2 py-3 text-right">
+                  <td className="px-4 py-3">{row.contactName}</td>
+                  <td className="px-4 py-3 capitalize">{row.status}</td>
+                  <td className="space-x-2 px-4 py-3 text-right">
                     <button type="button" className="btn px-3 py-1 text-sm" onClick={() => review.mutate({ id: row.id, action: 'approve' })}>
                       Approve
                     </button>
@@ -91,11 +131,11 @@ export function AdminDeskPage() {
               ))}
             </tbody>
           </table>
-          {resellers.data?.data.length === 0 ? <p className="mt-4 text-ink/70">No reseller applications yet.</p> : null}
+          {resellers.data?.data.length === 0 ? <p className="px-4 py-4 text-ink/70">No vendor applications yet.</p> : null}
         </div>
       ) : null}
       {canInvite ? <InviteStaff /> : null}
-    </section>
+    </DeskFrame>
   );
 }
 
@@ -115,7 +155,7 @@ function InviteStaff() {
   });
 
   return (
-    <form className="mt-12 max-w-lg space-y-4" onSubmit={form.handleSubmit((values) => invite.mutate(values))}>
+    <form className="mt-8 max-w-lg space-y-4 rounded-3xl border border-line bg-white p-5" onSubmit={form.handleSubmit((values) => invite.mutate(values))}>
       <h2 className="text-2xl">Invite staff</h2>
       <p className="text-sm text-ink/70">Staff do not go through public registration. They receive an email invitation.</p>
       <label className="block text-sm">

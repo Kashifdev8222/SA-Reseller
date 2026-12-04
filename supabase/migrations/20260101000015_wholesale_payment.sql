@@ -220,7 +220,7 @@ BEGIN
     vat_registered_snapshot, vat_number_snapshot, bill_to_snapshot
   ) VALUES (
     v_purchase.reseller_profile_id,
-    'SA-' || lpad(nextval('public.invoice_number_seq')::text, 6, '0'),
+    'RA-' || lpad(nextval('public.invoice_number_seq')::text, 6, '0'),
     'paid', v_purchase.id, 'GBP',
     v_purchase.net_minor, 0, v_purchase.gross_minor, NULL,
     false, NULL,
@@ -332,7 +332,7 @@ BEGIN
     vat_registered_snapshot, vat_number_snapshot, bill_to_snapshot
   ) VALUES (
     v_reseller,
-    'SA-' || lpad(nextval('public.invoice_number_seq')::text, 6, '0'),
+    'RA-' || lpad(nextval('public.invoice_number_seq')::text, 6, '0'),
     'issued', p_purchase_id, p_fulfillment_request_id, 'GBP',
     p_amount_minor, 0, p_amount_minor, NULL,
     false, NULL,

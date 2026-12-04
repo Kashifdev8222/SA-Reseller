@@ -3,7 +3,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { Link } from 'react-router-dom';
-import { DeskNav, resellerDeskLinks } from '../components/DeskNav';
+import { resellerDeskLinks } from '../components/DeskNav';
+import { DeskFrame, StatCard } from '../components/DeskFrame';
 import { ApiError, apiFetch, fetchMe } from '../lib/api';
 import { zodFormResolver } from '../lib/form';
 
@@ -11,11 +12,31 @@ export function ResellerDeskPage() {
   const queryClient = useQueryClient();
   const me = useQuery({ queryKey: ['me'], queryFn: fetchMe });
   const profile = me.data?.data.reseller;
+  const active = profile?.status === 'active';
+  const permissions = me.data?.data.permissions ?? [];
   const overview = useQuery({
     queryKey: ['reseller-overview'],
     queryFn: () =>
       apiFetch<{ data: { openAllocations: number; openFulfillments: number; amountDueMinor: number } }>('/reports/overview'),
-    enabled: profile?.status === 'active',
+    enabled: active,
+  });
+  const reservations = useQuery({
+    queryKey: ['reservations'],
+    queryFn: () =>
+      apiFetch<{ data: { id: string; status: string; productName: string; quantity: number; grossMinor: number }[] }>('/reservations'),
+    enabled: active && permissions.includes('reservation.read'),
+  });
+  const purchases = useQuery({
+    queryKey: ['purchases'],
+    queryFn: () =>
+      apiFetch<{ data: { id: string; status: string; productName: string; quantity: number; grossMinor: number }[] }>('/purchases'),
+    enabled: active && permissions.includes('purchase.read'),
+  });
+  const sends = useQuery({
+    queryKey: ['fulfillment-requests', 'dashboard'],
+    queryFn: () =>
+      apiFetch<{ data: { id: string; resellerOrderReference: string; status: string; recipientName: string }[] }>('/fulfillment-requests'),
+    enabled: active && permissions.includes('fulfillment.read'),
   });
   const form = useForm<ResellerProfileInput>({
     resolver: zodFormResolver(resellerProfileSchema),
@@ -81,22 +102,42 @@ export function ResellerDeskPage() {
   const status = profile?.status ?? 'pending';
   const tradingClosed = status !== 'active';
 
+  const figures = overview.data?.data;
+
   return (
-    <section className="mx-auto max-w-3xl px-4 py-16">
-      <p className="text-sm tracking-[0.16em] text-pine uppercase">Reseller</p>
-      <h1 className="mt-2 text-4xl text-pine-deep">{profile?.businessName || 'Your business'}</h1>
-      <p className="mt-4 leading-relaxed text-ink/75">
+    <DeskFrame kicker="Vendor" title={profile?.businessName || 'Your business'} links={resellerDeskLinks}>
+      <p className="mt-3 max-w-2xl text-ink/70">
         {tradingClosed
-          ? `This account is ${status}. You can keep your profile up to date. Reserving, purchasing, and fulfillment stay closed until the account is active.`
-          : 'Your account is active. Reserve stock for 72 hours, or purchase and pay the full wholesale amount with Stripe. UK tracked is available once an admin saves a delivery price.'}
+          ? `This account is ${status}. You can update the business details. Reserving, paying, and sending stay closed until an owner approves the account.`
+          : 'Choose products, reserve them for 72 hours or pay the wholesale price, then send the parcel to your customer. RA Reseller packs and delivers. Packing has no separate charge.'}
       </p>
-      <DeskNav links={[...resellerDeskLinks, { to: '/catalog', label: 'Catalog' }]} />
-      {overview.data ? (
-        <p className="mt-4 text-ink/75">
-          Open paid stock {overview.data.data.openAllocations}. Open sends {overview.data.data.openFulfillments}. Amount due to SA Reseller {formatPence(overview.data.data.amountDueMinor)}.
-        </p>
-      ) : null}
-      <form className="mt-8 grid gap-4" onSubmit={form.handleSubmit((values) => save.mutate(values))}>
+      <div className="mt-6 grid gap-3 sm:grid-cols-3">
+        <StatCard label="Paid stock" value={figures ? String(figures.openAllocations) : '—'} hint="Ready to send after payment" />
+        <StatCard label="Open sends" value={figures ? String(figures.openFulfillments) : '—'} hint="Parcels not yet finished" />
+        <StatCard label="Amount due" value={figures ? formatPence(figures.amountDueMinor) : '—'} hint="What you owe RA Reseller" />
+      </div>
+      <div className="mt-6 grid gap-3 lg:grid-cols-3">
+        <Recent title="Reservations" empty="No reservations yet." rows={(reservations.data?.data ?? []).slice(0, 5).map((row) => ({
+          id: row.id,
+          title: row.productName,
+          meta: `${row.quantity} · ${formatPence(row.grossMinor)} · ${row.status.replaceAll('_', ' ')}`,
+        }))} />
+        <Recent title="Purchases" empty="No purchases yet." rows={(purchases.data?.data ?? []).slice(0, 5).map((row) => ({
+          id: row.id,
+          title: row.productName,
+          meta: `${row.quantity} · ${formatPence(row.grossMinor)} · ${row.status.replaceAll('_', ' ')}`,
+        }))} />
+        <Recent title="Sends" empty="No parcels yet." rows={(sends.data?.data ?? []).slice(0, 5).map((row) => ({
+          id: row.id,
+          title: row.resellerOrderReference,
+          meta: `${row.recipientName} · ${row.status.replaceAll('_', ' ')}`,
+        }))} />
+      </div>
+      <form className="mt-8 grid gap-4 rounded-3xl border border-line bg-white p-5" onSubmit={form.handleSubmit((values) => save.mutate(values))}>
+        <div>
+          <h2 className="text-2xl">Business and parcel brand</h2>
+          <p className="mt-1 text-sm text-ink/60">The brand name is what your customer sees on a direct parcel.</p>
+        </div>
         <label className="text-sm">
           Business name
           <input className="field mt-1" {...form.register('businessName')} />
@@ -125,6 +166,23 @@ export function ResellerDeskPage() {
           {save.isPending ? 'Saving…' : 'Save profile'}
         </button>
       </form>
+    </DeskFrame>
+  );
+}
+
+function Recent({ title, empty, rows }: { title: string; empty: string; rows: { id: string; title: string; meta: string }[] }) {
+  return (
+    <section className="rounded-3xl border border-line bg-white p-4">
+      <h2 className="text-xl">{title}</h2>
+      <div className="mt-3 space-y-3">
+        {rows.map((row) => (
+          <div key={row.id}>
+            <p className="font-medium">{row.title}</p>
+            <p className="text-sm text-ink/60">{row.meta}</p>
+          </div>
+        ))}
+        {rows.length === 0 ? <p className="text-sm text-ink/60">{empty}</p> : null}
+      </div>
     </section>
   );
 }

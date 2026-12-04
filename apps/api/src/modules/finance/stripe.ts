@@ -110,7 +110,7 @@ export async function openStripeCheckout(env: ApiEnv, purchaseId: string, grossM
         price_data: {
           currency: 'gbp',
           unit_amount: grossMinor,
-          product_data: { name: 'SA Reseller wholesale order' },
+          product_data: { name: 'RA Reseller wholesale order' },
         },
       },
     ],

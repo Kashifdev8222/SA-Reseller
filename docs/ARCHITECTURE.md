@@ -4,7 +4,7 @@ Status: Phase 1 foundation is in the repository. Open business decisions stay un
 
 ## System shape
 
-SA Reseller is a modular monolith:
+RA Reseller is a modular monolith:
 
 - One React application for the public site, reseller dashboard, admin dashboard, and warehouse dashboard.
 - One Express API that owns validation, authorization, stock, pricing, and workflows.
@@ -170,15 +170,15 @@ The customer-facing parcel is a separate read model. For direct-to-customer deli
 
 ## Money and UK VAT
 
-BD-03 is decided. SA Reseller operates in the United Kingdom and the only transaction currency is GBP. Amounts are `bigint` pence with code `GBP` and symbol `£`. Floating-point currency is not stored. English (UK) formatting applies to language, digit grouping, and dates.
+BD-03 is decided. RA Reseller operates in the United Kingdom and the only transaction currency is GBP. Amounts are `bigint` pence with code `GBP` and symbol `£`. Floating-point currency is not stored. English (UK) formatting applies to language, digit grouping, and dates.
 
 Tax settings hold VAT registration status, VAT number, the price-entry mode (`exclusive` or `inclusive`), and a table of VAT rates. Registration stays false, the VAT number stays empty, no percentage is active, and no entry mode is selected until an administrator sets them. Quotes store net, VAT, and gross in pence. Unregistered documents use 0 VAT pence and omit the VAT number. There is no foreign-currency conversion.
 
 A purchase payment must equal the full wholesale gross amount. That payment is separate from the delivery charge. The purchase is confirmed and stock is allocated only when the provider event is verified and the payment hold is still active. The provider is not selected. The payment module will call a provider interface. It does not confirm purchases from a manually marked bank transfer.
 
-SA Reseller does not offer COD and does not collect the end customer’s payment. The reseller may take COD or any other payment from their own customer outside the platform. Those arrangements are not stored or settled here.
+RA Reseller does not offer COD and does not collect the end customer’s payment. The reseller may take COD or any other payment from their own customer outside the platform. Those arrangements are not stored or settled here.
 
-Invoice lines are product, delivery, failed delivery, adjustment, and VAT. Delivery and failed delivery are the only charge-rule types. An adjustment is a staff-authorized signed amount with a reason, not a charge rule and not a packing charge. The reseller ledger records what the reseller owes SA Reseller. It does not record what the reseller’s customer paid.
+Invoice lines are product, delivery, failed delivery, adjustment, and VAT. Delivery and failed delivery are the only charge-rule types. An adjustment is a staff-authorized signed amount with a reason, not a charge rule and not a packing charge. The reseller ledger records what the reseller owes RA Reseller. It does not record what the reseller’s customer paid.
 
 ## Reservations
 

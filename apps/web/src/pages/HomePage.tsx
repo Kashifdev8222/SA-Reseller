@@ -93,7 +93,7 @@ export function HomePage() {
         </article>
         <article className="rounded-2xl bg-white p-6 shadow-[0_1px_2px_rgba(17,17,17,0.04)]">
           <h2 className="text-xl">Your customer pays you</h2>
-          <p className="mt-2 text-sm leading-relaxed text-ink/65">They never create an account here. You pay SA Reseller the wholesale price online before the stock is allocated.</p>
+          <p className="mt-2 text-sm leading-relaxed text-ink/65">They never create an account here. You pay RA Reseller the wholesale price online before the stock is allocated.</p>
         </article>
         <article className="rounded-2xl bg-white p-6 shadow-[0_1px_2px_rgba(17,17,17,0.04)]">
           <h2 className="text-xl">We pack in your brand</h2>

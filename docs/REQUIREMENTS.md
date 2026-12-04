@@ -4,21 +4,21 @@ Status: Phase 0, awaiting approval. This document records required behaviour. It
 
 ## Product statement
 
-SA Reseller is the supplier and fulfillment provider.
+RA Reseller is the supplier and fulfillment provider.
 
-The reseller is SA Reseller’s buyer and business partner. The reseller sells independently to their own customer. SA Reseller packs the goods and delivers them either to that customer or to the reseller.
+The reseller is RA Reseller’s buyer and business partner. The reseller sells independently to their own customer. RA Reseller packs the goods and delivers them either to that customer or to the reseller.
 
 ```mermaid
 flowchart LR
-  catalog[SA Reseller catalog and warehouse]
+  catalog[RA Reseller catalog and warehouse]
   reseller[Reseller reserves or purchases]
   customer[Reseller sells to their own customer]
   fulfill[Reseller submits fulfillment]
-  deliver[SA Reseller packs and delivers]
+  deliver[RA Reseller packs and delivers]
   catalog --> reseller --> customer --> fulfill --> deliver
 ```
 
-The end customer does not register, does not get a dashboard, and does not pay SA Reseller through this platform unless a later approved policy says otherwise.
+The end customer does not register, does not get a dashboard, and does not pay RA Reseller through this platform unless a later approved policy says otherwise.
 
 ## Actors
 
@@ -47,7 +47,7 @@ Additional staff roles must be addable later through permissions, without a sche
 - Warehouse status progression through the statuses listed below.
 - Shipments and tracking events.
 - Online payment of the full wholesale purchase before stock allocation.
-- Invoices and the reseller’s transaction history with SA Reseller.
+- Invoices and the reseller’s transaction history with RA Reseller.
 - In-app notifications, audit log, and role-based access.
 - Direct-to-customer delivery with reseller logo and branding, and delivery to the reseller.
 - Customer-facing parcel content that omits wholesale price and internal financial or warehouse detail.
@@ -70,7 +70,7 @@ Additional staff roles must be addable later through permissions, without a sche
 
 These come from the approved brief and do not need another decision:
 
-1. SA Reseller staff create and maintain every catalog product.
+1. RA Reseller staff create and maintain every catalog product.
 2. Anyone may register as a reseller, subject to the approval setting once BD-02 is chosen.
 3. A reservation is not a purchase.
 4. A purchase is not a fulfillment request.
@@ -79,16 +79,16 @@ These come from the approved brief and do not need another decision:
 7. Every stock change is written to the ledger.
 8. Fulfillment statuses are exactly: Pending, Confirmed, Awaiting Payment, Ready for Picking, Picking, Picked, Packing, Packed, Ready for Dispatch, Dispatched, In Transit, Delivered, Failed Delivery, Returned, Cancelled.
 9. The reseller sees the delivery charge, including a configured free amount of £0, before confirming fulfillment.
-10. Direct-to-customer parcels carry the reseller’s logo and branding details. They omit the wholesale price, SA Reseller’s internal charges, and confidential warehouse detail. The reseller’s order reference is included.
+10. Direct-to-customer parcels carry the reseller’s logo and branding details. They omit the wholesale price, RA Reseller’s internal charges, and confidential warehouse detail. The reseller’s order reference is included.
 11. The operating country is the United Kingdom. The only transaction currency is GBP (£). Amounts are stored as integer pence. Language, numbers, and dates use English (UK).
 12. UK VAT registration, VAT number, and VAT rates remain settings. The business is not treated as VAT-registered, and no percentage or price-entry mode is active until an administrator configures it. Quotes and invoices store net, VAT, and gross in pence.
 13. A reservation lasts exactly 72 hours. If it is not purchased before expiry, the reserved stock is released automatically. There is no reservation deposit.
-14. The reseller pays the full wholesale purchase price online to SA Reseller before the purchase is confirmed and before stock is allocated.
-15. SA Reseller does not offer a storage service. There is no storage fee and no storage-duration record.
+14. The reseller pays the full wholesale purchase price online to RA Reseller before the purchase is confirmed and before stock is allocated.
+15. RA Reseller does not offer a storage service. There is no storage fee and no storage-duration record.
 16. There is no packing charge. Warehouse packing still happens.
 17. Delivery fees are configured by an administrator. The administrator can set a fee or set delivery as free. A missing configuration is not treated as free.
 18. The reseller is responsible for failed-delivery charges. The amount comes from an administrator-configured rule and is recorded against that reseller.
-19. SA Reseller does not take part in how the reseller collects payment from their own customer. That payment happens outside the platform.
+19. RA Reseller does not take part in how the reseller collects payment from their own customer. That payment happens outside the platform.
 
 ## Roles and permissions
 
@@ -236,7 +236,7 @@ The delivery quote is subtracted once. It is not divided across units and then m
 | FIN-05 | Refunds are separate records linked to a payment or invoice |
 | FIN-06 | The platform does not create a commission or seller-balance payout |
 
-The platform has no COD feature and does not collect or record the end customer’s payment. A reseller may arrange COD, bank transfer, or any other method with their own customer outside SA Reseller. The platform does not see, validate, or settle that arrangement.
+The platform has no COD feature and does not collect or record the end customer’s payment. A reseller may arrange COD, bank transfer, or any other method with their own customer outside RA Reseller. The platform does not see, validate, or settle that arrangement.
 
 ## Notifications, audit, reporting
 
@@ -280,7 +280,7 @@ Each later phase is done only when its rows above are implemented, tested, and d
 | BD-05 | Decided | Fulfillment uses a paid allocation only. A reservation must be purchased, and that purchase must be paid in full online, before allocation |
 | BD-06 | Decided | No storage feature, storage fee, or storage-duration tracking. Purchased units simply remain warehouse stock until fulfilled or otherwise released through a stock action |
 | BD-07 | Temporary | The reseller pays the full wholesale price online before purchase confirmation and stock allocation. The provider is Stripe until tonight's confirmation |
-| BD-08 | Decided | SA Reseller does not collect the end customer’s payment and has no COD feature. The reseller’s own collection method, including COD they arrange themselves, stays outside the platform |
+| BD-08 | Decided | RA Reseller does not collect the end customer’s payment and has no COD feature. The reseller’s own collection method, including COD they arrange themselves, stays outside the platform |
 | BD-09 | Decided for failed delivery | The reseller pays a failed-delivery charge when an admin rule matches. If no rule matches, the failure is recorded and no fee is invented. Product returns, restock, and wholesale refunds are not decided |
 | BD-10 | Open | Cancellation and partial fulfillment. Recommendation: the reseller can cancel a reservation, an unpaid purchase, and a fulfillment that has not reached Picking. No partial fulfillment in v1 |
 | BD-11 | Decided | No packing charge. One matching delivery rule applies. The administrator can set a price or £0 for free. Rules do not stack. No matching delivery rule blocks confirmation |
@@ -291,7 +291,7 @@ Each later phase is done only when its rows above are implemented, tested, and d
 | BD-17 | Open | Notifications at launch. Recommendation: in-app only |
 | BD-18 | Open | How long recipient personal data is kept. Recommendation: for the life of the fulfillment and invoice, until you set a shorter period |
 | BD-19 | Open | Warehouse commercial visibility. Recommendation: product, quantity, packing notes, and destination only. No wholesale price or payment status |
-| BD-20 | Open | Legal name, address, contact email, and brand colours for the public site and invoice footer. The platform name placeholder is “SA Reseller” |
+| BD-20 | Open | Legal name, address, contact email, and brand colours for the public site and invoice footer. The platform name placeholder is “RA Reseller” |
 | BD-21 | Open | Minimum order. Recommendation: no minimum in v1 |
 | BD-22 | Open | Backorders. Recommendation: not allowed |
 | BD-23 | Open | Low stock. Recommendation: an admin threshold that warns on the dashboard and does not change what can be bought |

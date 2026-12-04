@@ -1,4 +1,4 @@
-# SA Reseller runbook
+# RA Reseller runbook
 
 The live site is one Render web service at `https://sa-reseller.onrender.com`. It serves the website and the API. The database is the hosted Supabase project. Secrets stay in Render and in the local `.env` files. They are not committed.
 

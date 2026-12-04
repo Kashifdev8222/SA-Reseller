@@ -13,7 +13,7 @@ const env = loadEnv();
 const app = createApp(env);
 
 app.listen(env.port, () => {
-  console.log(`SA Reseller API listening on ${env.port}`);
+  console.log(`RA Reseller API listening on ${env.port}`);
 });
 
 const releaseTimer = setInterval(() => {

@@ -47,7 +47,7 @@ export function StatementPage() {
       <h1 className="mt-2 text-5xl text-pine-deep">Statement</h1>
       <DeskNav links={resellerDeskLinks} />
       <p className="mt-6 max-w-2xl leading-relaxed text-ink/75">
-        This is what you owe SA Reseller. Your customer’s payment is not recorded here. Wholesale payment is Stripe. A delivery charge is separate and is not part of that payment.
+        This is what you owe RA Reseller. Your customer’s payment is not recorded here. Wholesale payment is Stripe. A delivery charge is separate and is not part of that payment.
       </p>
       {payments.isError ? (
         <p className="mt-4 text-sm text-clay">{payments.error instanceof ApiError ? payments.error.message : 'Payments could not be loaded.'}</p>

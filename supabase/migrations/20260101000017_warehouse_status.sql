@@ -260,7 +260,7 @@ BEGIN
             vat_registered_snapshot, vat_number_snapshot, bill_to_snapshot
           ) VALUES (
             v_request.reseller_profile_id,
-            'SA-' || lpad(nextval('public.invoice_number_seq')::text, 6, '0'),
+            'RA-' || lpad(nextval('public.invoice_number_seq')::text, 6, '0'),
             'issued', v_request.id, 'GBP',
             v_net, 0, v_net, NULL,
             false, NULL,

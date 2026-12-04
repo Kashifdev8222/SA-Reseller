@@ -140,7 +140,7 @@ export function SiteShell() {
           <div>
             <Logo light />
             <p className="mt-5 max-w-xs text-sm leading-relaxed text-white/65">
-              SA Reseller keeps the stock, packs the order, and delivers it. Your customers buy from you.
+              RA Reseller keeps the stock, packs the order, and delivers it. Your customers buy from you.
             </p>
           </div>
           <div>
@@ -168,7 +168,7 @@ export function SiteShell() {
           </div>
         </div>
         <div className="border-t border-white/10">
-          <p className="mx-auto max-w-7xl px-4 py-5 text-xs text-white/45">SA Reseller · United Kingdom · Prices in pounds</p>
+          <p className="mx-auto max-w-7xl px-4 py-5 text-xs text-white/45">RA Reseller · United Kingdom · Prices in pounds</p>
         </div>
       </footer>
     </div>

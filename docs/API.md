@@ -214,10 +214,10 @@ Deleting a rule that is referenced by a snapshot is rejected. Staff deactivate i
 
 | Method | Path | Permission | Notes |
 | --- | --- | --- | --- |
-| GET | `/payments` | `payment.read` | Reseller account with SA Reseller only |
+| GET | `/payments` | `payment.read` | Reseller account with RA Reseller only |
 | GET | `/invoices` | `invoice.read` | |
 | GET | `/invoices/:id` | `invoice.read` | |
-| GET | `/transactions` | `payment.read` | Reseller statement with SA Reseller |
+| GET | `/transactions` | `payment.read` | Reseller statement with RA Reseller |
 | POST | `/admin/refunds` | `payment.refund` | Unused until a returns and refund policy is decided |
 | GET, POST | `/returns` | `returns.manage` or owning reseller if policy allows | |
 

@@ -566,7 +566,7 @@ Append-only status and note history, with actor. Online provider callbacks appen
 
 ### reseller_transactions
 
-A statement row for the reseller ledger with SA Reseller: `reseller_profile_id`, `occurred_at`, `entry_type` (`invoice`, `payment`, `refund`, `adjustment`), `amount_minor` signed pence, `balance_after_minor`, `currency_code` `GBP`, `reference_type`, `reference_id`. Written in the same transaction as the financial event.
+A statement row for the reseller ledger with RA Reseller: `reseller_profile_id`, `occurred_at`, `entry_type` (`invoice`, `payment`, `refund`, `adjustment`), `amount_minor` signed pence, `balance_after_minor`, `currency_code` `GBP`, `reference_type`, `reference_id`. Written in the same transaction as the financial event.
 
 This ledger is not a record of what the reseller’s own customer paid.
 

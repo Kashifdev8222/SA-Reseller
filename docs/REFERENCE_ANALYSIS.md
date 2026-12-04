@@ -1,8 +1,8 @@
 # Reference analysis
 
-Phase 0 review of the saved site captures in `reference-sites/`. These sites are design and interaction references only. SA Reseller does not copy their branding, logos, assets, copy, colour system, or code.
+Phase 0 review of the saved site captures in `reference-sites/`. These sites are design and interaction references only. RA Reseller does not copy their branding, logos, assets, copy, colour system, or code.
 
-Neither reference is a centralized dropshipping fulfillment platform. Patterns below are adapted only where they help a reseller browse a catalog SA Reseller owns.
+Neither reference is a centralized dropshipping fulfillment platform. Patterns below are adapted only where they help a reseller browse a catalog RA Reseller owns.
 
 ## Sources inspected
 
@@ -15,7 +15,7 @@ Vinted item pages in the capture are mostly client-rendered shells. Catalogue gr
 
 ## Vinted — catalogue marketplace
 
-Vinted is a peer-to-peer marketplace. Members list their own items, buyers pay through Vinted, and Vinted adds a buyer protection fee. That commercial model is out of scope for SA Reseller.
+Vinted is a peer-to-peer marketplace. Members list their own items, buyers pay through Vinted, and Vinted adds a buyer protection fee. That commercial model is out of scope for RA Reseller.
 
 Useful interaction patterns:
 
@@ -24,7 +24,7 @@ Useful interaction patterns:
 - **Filters.** Horizontal triggers for category, size, brand, condition, colour, pattern, price, material, and sort. Applied filters appear as removable chips, with a reset action. Category pages add a subcategory strip.
 - **Detail.** Multi-image gallery, separate mobile and desktop action areas, and a favourite control. The saved HTML does not include a usable admin or order dashboard.
 - **How it works.** Two short step sequences (sell, then buy), then a trust block. Footer groups company, discovery, help, and legal links.
-- **Registration.** A choice of email or Google, then account creation. Vinted Pro is a separate business-seller registration with company details. That is still a marketplace seller who uploads products, so it is not the SA Reseller reseller role.
+- **Registration.** A choice of email or Google, then account creation. Vinted Pro is a separate business-seller registration with company details. That is still a marketplace seller who uploads products, so it is not the RA Reseller reseller role.
 - **Responsive behaviour.** Search and category navigation remain available on small screens. Product photography is the dominant card content.
 
 Patterns to leave behind: member-to-member listings, “sell now”, buyer protection fees, favourites as a social signal, image search, and any payout to a seller.
@@ -44,11 +44,11 @@ Useful interaction patterns:
 - **Content pages.** About, contact, delivery, returns, conditions, terms, and privacy are short prose pages with breadcrumbs.
 - **Reseller marketing.** “Sell online without holding stock” explains that the shop stores and posts items the reseller sells elsewhere. Tiered discounts (15%, 20%, 25%) are Zorwix commercial policy and are not adopted.
 
-Zorwix colour tokens (obsidian header, blue action, amber clearance) stay in the reference. SA Reseller needs its own visual system in Phase 1.
+Zorwix colour tokens (obsidian header, blue action, amber clearance) stay in the reference. RA Reseller needs its own visual system in Phase 1.
 
-## What SA Reseller should adapt
+## What RA Reseller should adapt
 
-| Pattern | Use on SA Reseller |
+| Pattern | Use on RA Reseller |
 | --- | --- |
 | Search in the header, with a separate mobile field | Public catalog and reseller catalog |
 | Category navigation that wraps on desktop and collapses on small screens | Public and reseller catalog |
@@ -63,7 +63,7 @@ Zorwix colour tokens (obsidian header, blue action, amber clearance) stay in the
 
 Breakpoints worth matching as behaviour, not as copied CSS: stack on narrow screens, 3-up catalog around 640px, 4-up and a two-column product page around 1024px, desktop search from 1024px. Touch targets stay at least 44px. Honour `prefers-reduced-motion`.
 
-## What SA Reseller must not inherit
+## What RA Reseller must not inherit
 
 - Vendors uploading products, peer-to-peer checkout, or a buyer protection fee.
 - A basket that charges the reseller’s end customer.
@@ -71,4 +71,4 @@ Breakpoints worth matching as behaviour, not as copied CSS: stack on narrow scre
 - A separate end-customer account.
 - Proprietary names, photography, icons, or stylesheets from either capture.
 
-The product detail decision panel is the main functional translation. Where Zorwix says “Add to basket” and Vinted says “Buy”, SA Reseller shows wholesale price, optional suggested retail, an informational margin, stock that can still be reserved or purchased, and the path into fulfillment after the reseller has an allocation.
+The product detail decision panel is the main functional translation. Where Zorwix says “Add to basket” and Vinted says “Buy”, RA Reseller shows wholesale price, optional suggested retail, an informational margin, stock that can still be reserved or purchased, and the path into fulfillment after the reseller has an allocation.

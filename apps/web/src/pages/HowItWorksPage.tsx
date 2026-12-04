@@ -1,7 +1,7 @@
 const points = [
   {
     title: 'You are the seller',
-    body: 'Your customer pays you. SA Reseller does not collect that payment, and there is no cash-on-delivery checkout on this platform.',
+    body: 'Your customer pays you. RA Reseller does not collect that payment, and there is no cash-on-delivery checkout on this platform.',
   },
   {
     title: 'Pay wholesale before the stock is yours',

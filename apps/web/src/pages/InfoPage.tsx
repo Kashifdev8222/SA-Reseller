@@ -5,14 +5,14 @@ const pages = {
     kicker: 'About',
     title: 'Three parties, one warehouse',
     body: [
-      'SA Reseller supplies the catalog, stores the stock, packs the order, and delivers it.',
+      'RA Reseller supplies the catalog, stores the stock, packs the order, and delivers it.',
       'A reseller sells through their own shop, marketplace, or social channel. Their customer is not a user of this platform and does not create an account here.',
-      'The legal name, address, and public contact details for SA Reseller have not been supplied yet.',
+      'The legal name, address, and public contact details for RA Reseller have not been supplied yet.',
     ],
   },
   contact: {
     kicker: 'Contact',
-    title: 'Talk to SA Reseller',
+    title: 'Talk to RA Reseller',
     body: [
       'A public contact email and address have not been set.',
       'Resellers apply from the registration page. Staff are invited by an administrator and do not register themselves.',

@@ -1,4 +1,4 @@
-# SA Reseller progress
+# RA Reseller progress
 
 Last updated: 4 December 2026.
 
@@ -6,7 +6,7 @@ Current phase: **Stripe checkout is wired, with a 30-minute hold and UK tracked 
 
 ## Business model on record
 
-SA Reseller supplies the catalog, warehouse, packing, and delivery. A reseller reserves or purchases that stock and sells it through their own channels. Fulfillment delivers to the reseller’s customer or to the reseller. The end customer is not a platform user.
+RA Reseller supplies the catalog, warehouse, packing, and delivery. A reseller reserves or purchases that stock and sells it through their own channels. Fulfillment delivers to the reseller’s customer or to the reseller. The end customer is not a platform user.
 
 ## Phase status
 
@@ -117,7 +117,7 @@ Shipped:
 - Notices for a reservation ending, a purchase status, a payment request, a fulfillment status, and a delivery outcome. Each person sees only their own. Email and text messages are not sent.
 - Admin overview: stock, open reservations, purchases, the fulfillment queue, and recorded revenue.
 - Warehouse overview: the queue by status for the assigned warehouses. An administrator sees every warehouse.
-- Reseller overview: own paid stock, open sends, and the amount due to SA Reseller.
+- Reseller overview: own paid stock, open sends, and the amount due to RA Reseller.
 - Staff activity for stock, fees, statuses, and adjustments.
 
 ## Phase 11
