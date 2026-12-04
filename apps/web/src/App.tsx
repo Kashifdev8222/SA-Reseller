@@ -19,6 +19,7 @@ import { FulfillmentPage } from './pages/FulfillmentPage';
 import { ResellerOrdersPage } from './pages/ResellerOrdersPage';
 import { SignInPage } from './pages/SignInPage';
 import { StatementPage } from './pages/StatementPage';
+import { WarehouseQueuePage } from './pages/WarehouseQueuePage';
 import { WarehouseTrackingPage } from './pages/WarehouseTrackingPage';
 
 function RequireSession({ children }: { children: ReactNode }) {
@@ -129,6 +130,14 @@ export function App() {
           element={
             <RequireSession>
               <AdminStockPage />
+            </RequireSession>
+          }
+        />
+        <Route
+          path="warehouse/queue"
+          element={
+            <RequireSession>
+              <WarehouseQueuePage />
             </RequireSession>
           }
         />

@@ -8,6 +8,7 @@ const messages: Record<string, { status: number; message: string }> = {
   CONFLICT: { status: 409, message: 'That record can no longer be changed.' },
   FORBIDDEN: { status: 403, message: 'You do not have permission for this action.' },
   VALIDATION_ERROR: { status: 400, message: 'The request is not valid.' },
+  INVALID_STATUS: { status: 409, message: 'That status change is not allowed.' },
 };
 
 export function throwRpc(error: PostgrestError): never {

@@ -282,6 +282,26 @@ export const chargeRuleWriteSchema = z.object({
   effectiveTo: z.string().datetime().nullable().optional(),
 });
 
+export const fulfillmentTransitionSchema = z.object({
+  toStatus: z.enum([
+    'confirmed',
+    'awaiting_payment',
+    'ready_for_picking',
+    'picking',
+    'picked',
+    'packing',
+    'packed',
+    'ready_for_dispatch',
+    'dispatched',
+    'in_transit',
+    'delivered',
+    'failed_delivery',
+    'returned',
+    'cancelled',
+  ]),
+  note: z.string().trim().min(1, 'A note is required').max(500),
+});
+
 export const shipmentWriteSchema = z.object({
   courierId: z.string().uuid().nullable().optional(),
   shippingMethodId: z.string().uuid().nullable().optional(),

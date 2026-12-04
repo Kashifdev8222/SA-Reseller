@@ -52,9 +52,14 @@ export function WarehouseTrackingPage() {
       <p className="mt-4 max-w-2xl leading-relaxed text-ink/75">
         Record the courier tracking number. This does not dispatch the stock, and it does not mark a delivery as failed.
       </p>
-      <Link to="/warehouse" className="btn btn-ghost mt-4">
-        Stock
-      </Link>
+      <div className="mt-4 flex gap-2">
+        <Link to="/warehouse" className="btn btn-ghost">
+          Stock
+        </Link>
+        <Link to="/warehouse/queue" className="btn btn-ghost">
+          Queue
+        </Link>
+      </div>
       {message ? <p className="mt-4 text-sm text-pine">{message}</p> : null}
       {save.isError ? (
         <p className="mt-4 text-sm text-clay">{save.error instanceof ApiError ? save.error.message : 'The tracking number could not be saved.'}</p>

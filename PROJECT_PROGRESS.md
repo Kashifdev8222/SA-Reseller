@@ -21,7 +21,7 @@ SA Reseller supplies the catalog, warehouse, packing, and delivery. A reseller r
 | 6 | Fulfillment requests | Built. A request commits the whole remaining paid allocation, stores the recipient, and stores the delivery quote that was shown. Partials are rejected. No customer user is created |
 | 7 | Delivery prices, shipment record, parcel | Built. Admin saves delivery and failed-delivery prices. A missing price stays `NOT_CONFIGURED`. £0 is free only when saved. The parcel omits wholesale price. Tracking does not dispatch stock |
 | 8 | Wholesale payment, invoices, adjustments | Built. Stripe Checkout holds stock for 30 minutes and allocates only after a verified full payment. UK tracked is available. A delivery price is still entered by an admin |
-| 9 | Warehouse operations | Not started |
+| 9 | Warehouse operations | Built. Status moves one step at a time. Dispatch reduces stock. A failed delivery charges only when a price is saved. Cancellation stays closed |
 | 10 | Notifications and reporting | Not started |
 | 11 | Testing and security | Not started |
 | 12 | Deployment | Not started |
@@ -100,6 +100,16 @@ Shipped:
 
 Checked: the payment rules are covered by a database test. A checkout hold moves stock and a release puts it back. A reseller cannot record a staff adjustment. An unsigned provider event cannot allocate.
 
+## Phase 9
+
+Shipped:
+
+- Warehouse → Queue moves a request one allowed step at a time. A jump is rejected. A note is required.
+- Dispatch reduces the warehouse quantity and the allocated quantity together, and marks that quantity fulfilled.
+- Failed delivery charges the reseller only when a failed-delivery price matches. With no price, the failure is saved and no invoice is written. The delivery quote stays unpaid.
+- Returned records the status and does not put the stock back.
+- Cancellation is still closed.
+
 ## Next
 
-Phase 9 is the warehouse queue, the status changes, dispatch, and failed-delivery charging. Add the Stripe secret and webhook secret on Render, then save a delivery price in Admin before a parcel can be confirmed. Confirm the provider, the 30-minute hold, and UK tracked tonight.
+Phase 10 is in-app notifications and overview reports. Testing of the whole site comes after the remaining phases. Add the Stripe secret and webhook secret on Render, and save a delivery price in Admin before a parcel can be confirmed.

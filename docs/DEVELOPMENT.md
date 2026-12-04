@@ -1,6 +1,6 @@
 # Development plan
 
-Status: Stripe is the temporary wholesale payment provider, the checkout hold is 30 minutes, and UK tracked is the delivery method. No delivery price is stored. Confirm or change these tonight.
+Status: Phase 9 warehouse status steps are in the repository. Stripe, the 30-minute hold, and UK tracked stay temporary. No delivery price is stored. Cancellation is still closed.
 
 ## Read this first
 

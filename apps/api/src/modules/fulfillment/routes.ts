@@ -1,4 +1,4 @@
-import { fulfillmentCreateSchema, quoteRequestSchema, shipmentEventSchema, shipmentWriteSchema } from '@sa/contracts';
+import { fulfillmentCreateSchema, fulfillmentTransitionSchema, quoteRequestSchema, shipmentEventSchema, shipmentWriteSchema } from '@sa/contracts';
 import { Router } from 'express';
 import { z } from 'zod';
 import type { ApiEnv } from '../../lib/env.js';
@@ -167,6 +167,32 @@ export function fulfillmentRouter(env: ApiEnv, resolveActor?: AuthResolver) {
         throw new AppError(404, 'NOT_FOUND', 'Fulfillment request not found.');
       }
       res.json({ data: packingSlip(data) });
+    }),
+  );
+
+  router.post(
+    '/fulfillment-requests/:id/transition',
+    auth,
+    requirePermission('fulfillment.transition'),
+    asyncRoute(async (req, res) => {
+      const actor = res.locals.actor as Actor;
+      const id = uuidParam(req.params.id);
+      const body = fulfillmentTransitionSchema.parse(req.body);
+      const prior = await beginIdempotency(env, req, actor.profileId, body);
+      if (prior.replay) {
+        res.status(prior.status).json(prior.replay);
+        return;
+      }
+      const supabase = getServiceClient(env);
+      const { data, error } = await supabase.rpc('transition_fulfillment', {
+        p_request_id: id,
+        p_actor_profile_id: actor.profileId,
+        p_to_status: body.toStatus,
+        p_note: body.note,
+      });
+      if (error) throwRpc(error);
+      const payload = { data };
+      await finishIdempotency(env, req, actor.profileId, prior.key, prior.requestHash, 200, payload, res);
     }),
   );
 

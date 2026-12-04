@@ -148,6 +148,13 @@ test('warehouse staff cannot save a delivery price', async () => {
   });
 });
 
+test('a reseller cannot move a fulfillment status', async () => {
+  await withServer(async (base) => {
+    const response = await post(base, '/fulfillment-requests/00000000-0000-4000-8000-000000000001/transition', 'active');
+    assert.equal(response.status, 403);
+  });
+});
+
 test('a reseller cannot record a tracking number', async () => {
   await withServer(async (base) => {
     const response = await post(base, '/fulfillment-requests/00000000-0000-4000-8000-000000000001/shipment', 'active');

@@ -123,10 +123,15 @@ export function AdminStockPage() {
       <p className="text-sm tracking-[0.16em] text-pine uppercase">Warehouse</p>
       <h1 className="mt-2 text-5xl text-pine-deep">Stock</h1>
       {me.data?.data.permissions.includes('admin.access') ? <DeskNav links={adminDeskLinks} /> : null}
-      {me.data?.data.permissions.includes('warehouse.access') ? (
-        <Link to="/warehouse/tracking" className="btn btn-ghost mt-4">
-          Tracking
-        </Link>
+      {me.data?.data.permissions.includes('fulfillment.transition') ? (
+        <div className="mt-4 flex gap-2">
+          <Link to="/warehouse/queue" className="btn btn-ghost">
+            Queue
+          </Link>
+          <Link to="/warehouse/tracking" className="btn btn-ghost">
+            Tracking
+          </Link>
+        </div>
       ) : null}
       {canWrite ? (
         <form

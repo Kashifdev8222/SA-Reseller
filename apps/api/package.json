@@ -7,7 +7,7 @@
     "dev": "tsx watch src/index.ts",
     "start": "tsx src/index.ts",
     "typecheck": "tsc --noEmit",
-    "test": "tsx --test src/access.test.ts src/fulfillment.test.ts src/payment.test.ts src/modules/fulfillment/packing-slip.test.ts"
+    "test": "tsx --test src/access.test.ts src/fulfillment.test.ts src/payment.test.ts src/warehouse.test.ts src/modules/fulfillment/packing-slip.test.ts"
   },
   "dependencies": {
     "@sa/contracts": "*",
