@@ -1,5 +1,6 @@
 import { type ReactNode } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
+import { DeskShell } from './components/DeskShell';
 import { SiteShell } from './components/SiteShell';
 import { useSession } from './lib/session';
 import { ActivityPage } from './pages/ActivityPage';
@@ -22,6 +23,7 @@ import { FulfillmentPage } from './pages/FulfillmentPage';
 import { ResellerOrdersPage } from './pages/ResellerOrdersPage';
 import { SignInPage } from './pages/SignInPage';
 import { StatementPage } from './pages/StatementPage';
+import { WarehouseDeskPage } from './pages/WarehouseDeskPage';
 import { WarehouseReportsPage } from './pages/WarehouseReportsPage';
 import { WarehouseQueuePage } from './pages/WarehouseQueuePage';
 import { WarehouseTrackingPage } from './pages/WarehouseTrackingPage';
@@ -49,142 +51,32 @@ export function App() {
         <Route path="sign-in" element={<SignInPage />} />
         <Route path="login" element={<SignInPage />} />
         <Route path="register" element={<RegisterPage />} />
-        <Route
-          path="app"
-          element={
-            <RequireSession>
-              <ResellerDeskPage />
-            </RequireSession>
-          }
-        />
-        <Route
-          path="app/orders"
-          element={
-            <RequireSession>
-              <ResellerOrdersPage />
-            </RequireSession>
-          }
-        />
-        <Route
-          path="notices"
-          element={
-            <RequireSession>
-              <NoticesPage />
-            </RequireSession>
-          }
-        />
-        <Route
-          path="app/statement"
-          element={
-            <RequireSession>
-              <StatementPage />
-            </RequireSession>
-          }
-        />
-        <Route
-          path="app/fulfillment"
-          element={
-            <RequireSession>
-              <FulfillmentPage />
-            </RequireSession>
-          }
-        />
-        <Route
-          path="app/fulfillment/:id/parcel"
-          element={
-            <RequireSession>
-              <ParcelPage />
-            </RequireSession>
-          }
-        />
-        <Route
-          path="admin"
-          element={
-            <RequireSession>
-              <AdminDeskPage />
-            </RequireSession>
-          }
-        />
-        <Route
-          path="admin/catalog"
-          element={
-            <RequireSession>
-              <AdminCatalogPage />
-            </RequireSession>
-          }
-        />
-        <Route
-          path="admin/stock"
-          element={
-            <RequireSession>
-              <AdminStockPage />
-            </RequireSession>
-          }
-        />
-        <Route
-          path="admin/reports"
-          element={
-            <RequireSession>
-              <AdminReportsPage />
-            </RequireSession>
-          }
-        />
-        <Route
-          path="admin/activity"
-          element={
-            <RequireSession>
-              <ActivityPage />
-            </RequireSession>
-          }
-        />
-        <Route
-          path="admin/adjustments"
-          element={
-            <RequireSession>
-              <AdminAdjustmentsPage />
-            </RequireSession>
-          }
-        />
-        <Route
-          path="admin/delivery"
-          element={
-            <RequireSession>
-              <AdminDeliveryPage />
-            </RequireSession>
-          }
-        />
-        <Route
-          path="warehouse"
-          element={
-            <RequireSession>
-              <AdminStockPage />
-            </RequireSession>
-          }
-        />
-        <Route
-          path="warehouse/reports"
-          element={
-            <RequireSession>
-              <WarehouseReportsPage />
-            </RequireSession>
-          }
-        />
-        <Route
-          path="warehouse/queue"
-          element={
-            <RequireSession>
-              <WarehouseQueuePage />
-            </RequireSession>
-          }
-        />
-        <Route
-          path="warehouse/tracking"
-          element={
-            <RequireSession>
-              <WarehouseTrackingPage />
-            </RequireSession>
-          }
-        />
+      </Route>
+      <Route
+        element={
+          <RequireSession>
+            <DeskShell />
+          </RequireSession>
+        }
+      >
+        <Route path="app" element={<ResellerDeskPage />} />
+        <Route path="app/orders" element={<ResellerOrdersPage />} />
+        <Route path="notices" element={<NoticesPage />} />
+        <Route path="app/statement" element={<StatementPage />} />
+        <Route path="app/fulfillment" element={<FulfillmentPage />} />
+        <Route path="app/fulfillment/:id/parcel" element={<ParcelPage />} />
+        <Route path="admin" element={<AdminDeskPage />} />
+        <Route path="admin/catalog" element={<AdminCatalogPage />} />
+        <Route path="admin/stock" element={<AdminStockPage />} />
+        <Route path="admin/reports" element={<AdminReportsPage />} />
+        <Route path="admin/activity" element={<ActivityPage />} />
+        <Route path="admin/adjustments" element={<AdminAdjustmentsPage />} />
+        <Route path="admin/delivery" element={<AdminDeliveryPage />} />
+        <Route path="warehouse" element={<WarehouseDeskPage />} />
+        <Route path="warehouse/stock" element={<AdminStockPage />} />
+        <Route path="warehouse/reports" element={<WarehouseReportsPage />} />
+        <Route path="warehouse/queue" element={<WarehouseQueuePage />} />
+        <Route path="warehouse/tracking" element={<WarehouseTrackingPage />} />
       </Route>
     </Routes>
   );

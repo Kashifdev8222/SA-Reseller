@@ -53,7 +53,7 @@ export function WarehouseTrackingPage() {
         Record the courier tracking number. This does not dispatch the stock, and it does not mark a delivery as failed.
       </p>
       <div className="mt-4 flex gap-2">
-        <Link to="/warehouse" className="btn btn-ghost">
+        <Link to="/warehouse/stock" className="btn btn-ghost">
           Stock
         </Link>
         <Link to="/warehouse/queue" className="btn btn-ghost">

@@ -68,7 +68,7 @@ export function AdminDeskPage() {
   const pending = (resellers.data?.data ?? []).filter((row) => row.status === 'pending').length;
 
   return (
-    <DeskFrame kicker="Owner" title="Dashboard" links={adminDeskLinks}>
+    <DeskFrame kicker="Owner" title="Inventory and overview" links={adminDeskLinks}>
       <p className="mt-3 max-w-2xl text-ink/70">
         List products, approve vendors, and set the delivery price. Packing is done in the warehouse and has no separate charge.
       </p>
@@ -106,6 +106,23 @@ export function AdminDeskPage() {
       </div>
       {overview.isError ? (
         <p className="mt-4 text-sm text-clay">{overview.error instanceof ApiError ? overview.error.message : 'The figures could not be loaded.'}</p>
+      ) : null}
+      {stats ? (
+        <section className="mt-6 rounded-2xl border border-line bg-white p-5">
+          <h2 className="text-lg">Sends by stage</h2>
+          <div className="mt-4 grid gap-2">
+            {Object.entries(stats.fulfillmentByStatus).map(([status, count]) => (
+              <div key={status} className="grid grid-cols-[10rem_minmax(0,1fr)_2.5rem] items-center gap-3 text-sm">
+                <span className="capitalize text-ink/70">{status.replaceAll('_', ' ')}</span>
+                <span className="h-2 overflow-hidden rounded-full bg-mist">
+                  <span className="block h-full rounded-full bg-pine" style={{ width: queueCount && count ? `${(count / queueCount) * 100}%` : '0%' }} />
+                </span>
+                <span className="text-right font-semibold">{count}</span>
+              </div>
+            ))}
+            {Object.keys(stats.fulfillmentByStatus).length === 0 ? <p className="text-sm text-ink/55">No sends yet.</p> : null}
+          </div>
+        </section>
       ) : null}
 
       {canReview ? (

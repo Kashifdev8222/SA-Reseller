@@ -16,6 +16,19 @@ export type ShopCard = {
   availableQuantity?: number;
 };
 
+export function ProductSkeleton() {
+  return (
+    <div className="overflow-hidden rounded-2xl bg-white shadow-[0_1px_2px_rgba(17,17,17,0.04)]">
+      <div className="aspect-square animate-pulse bg-[#ececec]" />
+      <div className="space-y-2 px-3.5 py-4">
+        <div className="h-3 w-16 animate-pulse rounded bg-[#ececec]" />
+        <div className="h-4 w-3/4 animate-pulse rounded bg-[#ececec]" />
+        <div className="h-5 w-20 animate-pulse rounded bg-[#ececec]" />
+      </div>
+    </div>
+  );
+}
+
 export function ProductCard({ product }: { product: ShopCard }) {
   const trade = product.wholesaleFromMinor !== undefined && product.wholesaleFromMinor !== null;
   const price = trade

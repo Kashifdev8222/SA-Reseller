@@ -105,7 +105,7 @@ export function ResellerDeskPage() {
   const figures = overview.data?.data;
 
   return (
-    <DeskFrame kicker="Vendor" title={profile?.businessName || 'Your business'} links={resellerDeskLinks}>
+    <DeskFrame kicker="Vendor" title={profile?.businessName || 'Your orders'} links={resellerDeskLinks}>
       <p className="mt-3 max-w-2xl text-ink/70">
         {tradingClosed
           ? `This account is ${status}. You can update the business details. Reserving, paying, and sending stay closed until an owner approves the account.`
@@ -188,16 +188,16 @@ export function ResellerDeskPage() {
 
 function Recent({ title, empty, rows }: { title: string; empty: string; rows: { id: string; title: string; meta: string }[] }) {
   return (
-    <section className="rounded-3xl border border-line bg-white p-4">
-      <h2 className="text-xl">{title}</h2>
-      <div className="mt-3 space-y-3">
+    <section className="rounded-2xl border border-line bg-white">
+      <h2 className="border-b border-line px-4 py-3 text-lg">{title}</h2>
+      <div className="divide-y divide-line">
         {rows.map((row) => (
-          <div key={row.id}>
+          <div key={row.id} className="px-4 py-3">
             <p className="font-medium">{row.title}</p>
             <p className="text-sm text-ink/60">{row.meta}</p>
           </div>
         ))}
-        {rows.length === 0 ? <p className="text-sm text-ink/60">{empty}</p> : null}
+        {rows.length === 0 ? <p className="px-4 py-4 text-sm text-ink/55">{empty}</p> : null}
       </div>
     </section>
   );

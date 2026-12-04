@@ -1,5 +1,3 @@
-import { NavLink } from 'react-router-dom';
-
 export const adminDeskLinks = [
   { to: '/admin', label: 'Dashboard', end: true },
   { to: '/admin/catalog', label: 'Products' },
@@ -11,6 +9,14 @@ export const adminDeskLinks = [
   { to: '/admin/adjustments', label: 'Adjustments' },
 ];
 
+export const warehouseDeskLinks = [
+  { to: '/warehouse', label: 'Dashboard', end: true },
+  { to: '/warehouse/queue', label: 'Pick, pack and dispatch' },
+  { to: '/warehouse/tracking', label: 'Tracking' },
+  { to: '/warehouse/stock', label: 'Stock' },
+  { to: '/warehouse/reports', label: 'Report' },
+];
+
 export const resellerDeskLinks = [
   { to: '/app', label: 'Dashboard', end: true },
   { to: '/catalog', label: 'Products' },
@@ -20,21 +26,6 @@ export const resellerDeskLinks = [
   { to: '/notices', label: 'Notices' },
 ];
 
-export function DeskNav({ links }: { links: { to: string; label: string; end?: boolean }[] }) {
-  return (
-    <nav className="mt-6 flex flex-wrap gap-2">
-      {links.map((link) => (
-        <NavLink
-          key={link.to}
-          to={link.to}
-          end={link.end}
-          className={({ isActive }) =>
-            isActive ? 'btn px-4 py-2 text-sm' : 'btn btn-ghost px-4 py-2 text-sm'
-          }
-        >
-          {link.label}
-        </NavLink>
-      ))}
-    </nav>
-  );
+export function DeskNav(_props: { links: { to: string; label: string; end?: boolean }[] }) {
+  return null;
 }

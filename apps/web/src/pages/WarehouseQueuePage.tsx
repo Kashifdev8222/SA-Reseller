@@ -71,7 +71,7 @@ export function WarehouseQueuePage() {
         Move each request one step at a time. Dispatch takes the stock out of the warehouse. A failed delivery charges the reseller only when a failed-delivery price is saved. If none is saved, the failure is recorded and no fee is added. Returned does not put the stock back.
       </p>
       <div className="mt-4 flex gap-2">
-        <Link to="/warehouse" className="btn btn-ghost">
+        <Link to="/warehouse/stock" className="btn btn-ghost">
           Stock
         </Link>
         <Link to="/warehouse/tracking" className="btn btn-ghost">

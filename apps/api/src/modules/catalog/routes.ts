@@ -121,7 +121,7 @@ export function catalogRouter(env: ApiEnv, resolveActor?: AuthResolver) {
     '/catalog/products',
     asyncRoute(async (req, res) => {
       const query = catalogQuerySchema.parse(req.query);
-      await releaseExpiredReservations(env);
+      void releaseExpiredReservations(env);
       const actor = await optionalActor(env, req.header('authorization'));
       const trade = seesTrade(actor);
       const supabase = getServiceClient(env);
@@ -172,11 +172,21 @@ export function catalogRouter(env: ApiEnv, resolveActor?: AuthResolver) {
       if (!product || (product.status !== 'active' && !trade)) {
         throw new AppError(404, 'NOT_FOUND', 'Product not found.');
       }
-      const { data: variants, error: variantError } = await supabase
-        .from('product_variants')
-        .select('id, sku, name, wholesale_price_minor, suggested_retail_minor, status, reservation_eligible')
-        .eq('product_id', product.id)
-        .eq('status', 'active');
+      const [variantResult, imageResult] = await Promise.all([
+        supabase
+          .from('product_variants')
+          .select('id, sku, name, wholesale_price_minor, suggested_retail_minor, status, reservation_eligible')
+          .eq('product_id', product.id)
+          .eq('status', 'active'),
+        supabase
+          .from('product_images')
+          .select('storage_path, alt_text')
+          .eq('product_id', product.id)
+          .order('is_primary', { ascending: false })
+          .limit(4),
+      ]);
+      const { data: variants, error: variantError } = variantResult;
+      const images = imageResult.data;
       if (variantError) throw new AppError(409, 'CONFLICT', 'The product could not be loaded.');
       const ids = (variants ?? []).map((variant) => variant.id);
       const { data: balances } = ids.length
@@ -191,12 +201,6 @@ export function catalogRouter(env: ApiEnv, resolveActor?: AuthResolver) {
           balance.on_hand - balance.reserved_quantity - balance.payment_hold_quantity - balance.allocated_quantity;
         availableByVariant.set(balance.variant_id, (availableByVariant.get(balance.variant_id) ?? 0) + available);
       }
-      const { data: images } = await supabase
-        .from('product_images')
-        .select('storage_path, alt_text')
-        .eq('product_id', product.id)
-        .order('is_primary', { ascending: false })
-        .limit(4);
       const category = firstOf(product.categories as { name: string; slug: string } | { name: string; slug: string }[] | null);
       const brand = firstOf(product.brands as { name: string; slug: string } | { name: string; slug: string }[] | null);
       res.json({

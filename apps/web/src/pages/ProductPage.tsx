@@ -83,7 +83,18 @@ export function ProductPage() {
     },
   });
 
-  if (product.isLoading) return <section className="mx-auto max-w-6xl px-4 py-16">Loading product…</section>;
+  if (product.isLoading) {
+    return (
+      <section className="mx-auto grid max-w-6xl items-start gap-8 px-4 py-8 lg:grid-cols-2">
+        <div className="aspect-square animate-pulse rounded-3xl bg-[#ececec]" />
+        <div className="space-y-4 pt-4">
+          <div className="h-4 w-32 animate-pulse rounded bg-[#ececec]" />
+          <div className="h-10 w-2/3 animate-pulse rounded bg-[#ececec]" />
+          <div className="h-24 animate-pulse rounded-3xl bg-white" />
+        </div>
+      </section>
+    );
+  }
   if (product.isError || !product.data) {
     return (
       <section className="mx-auto max-w-6xl px-4 py-16">

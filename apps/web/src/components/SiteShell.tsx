@@ -1,8 +1,9 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Clock, Menu, PoundSterling, Search, Warehouse, X } from 'lucide-react';
-import { useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { apiFetch, fetchMe } from '../lib/api';
+import { defaultCatalogKey, fetchDefaultCatalog } from '../lib/catalog';
 import { useSession } from '../lib/session';
 import { getBrowserSupabase } from '../lib/supabase';
 import { Logo } from './Logo';
@@ -19,12 +20,17 @@ export function SiteShell() {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const { session } = useSession();
   const me = useQuery({ queryKey: ['me'], queryFn: fetchMe, enabled: Boolean(session) });
   const categories = useQuery({
     queryKey: ['categories'],
     queryFn: () => apiFetch<{ data: Category[] }>('/catalog/categories'),
   });
+  useEffect(() => {
+    void queryClient.prefetchQuery({ queryKey: defaultCatalogKey, queryFn: fetchDefaultCatalog });
+  }, [queryClient]);
+
   const permissions = me.data?.data.permissions ?? [];
   const roles = me.data?.data.roles ?? [];
 
@@ -165,19 +171,19 @@ export function SiteShell() {
           <div className="grid gap-12 border-b border-white/10 pb-12 lg:grid-cols-[1.3fr_1fr_1fr_1fr]">
             <div>
               <Logo light />
-              <p className="mt-5 max-w-sm text-sm leading-relaxed text-white/65">
-                RA Reseller lists the products, keeps the stock, packs the order, and delivers it. You sell through your own shop. Your customer pays you.
+              <p className="mt-5 max-w-sm text-sm leading-relaxed text-white/70">
+                RA Reseller is a UK wholesale warehouse. We list the products, keep the stock, pack each order, and deliver it. You sell through your own shop, and your customer pays you.
               </p>
             </div>
             <FooterColumn title="Shop">
               <FooterLink to="/catalog">All products</FooterLink>
-              <FooterLink to="/how-it-works">How it works</FooterLink>
-              <FooterLink to="/about">About</FooterLink>
+              <FooterLink to="/how-it-works">How an order is sent</FooterLink>
+              <FooterLink to="/about">About the warehouse</FooterLink>
             </FooterColumn>
-            <FooterColumn title="Sell">
-              <FooterLink to="/register">Create an account</FooterLink>
+            <FooterColumn title="Accounts">
+              <FooterLink to="/register">Apply for a vendor account</FooterLink>
               <FooterLink to="/sign-in">Sign in</FooterLink>
-              <FooterLink to="/how-it-works">Reserve or purchase</FooterLink>
+              <FooterLink to="/how-it-works">Reserve stock or pay wholesale</FooterLink>
             </FooterColumn>
             <FooterColumn title="Company">
               <FooterLink to="/contact">Contact</FooterLink>
@@ -185,11 +191,11 @@ export function SiteShell() {
               <FooterLink to="/privacy">Privacy</FooterLink>
             </FooterColumn>
           </div>
-          <div className="grid gap-3 py-8 text-sm text-white/70 sm:grid-cols-2 lg:grid-cols-4">
-            <p>Products listed by RA Reseller</p>
-            <p>Reserve for 72 hours, or pay wholesale</p>
-            <p>Delivery is charged. Packing is not a fee</p>
-            <p>We deliver to your customer</p>
+          <div className="grid gap-4 py-8 text-sm leading-relaxed text-white/65 sm:grid-cols-2 lg:grid-cols-4">
+            <p>Every product in the catalog is listed and stored by RA Reseller.</p>
+            <p>Reserve units for 72 hours with no deposit, or pay the wholesale price online.</p>
+            <p>Delivery is charged at the price we set. Packing is part of the warehouse work and is not a separate fee.</p>
+            <p>We deliver the parcel. Your customer does not create an account on this website.</p>
           </div>
           <div className="border-t border-white/10">
             <p className="py-5 text-xs text-white/45">RA Reseller · United Kingdom · Prices in pounds</p>

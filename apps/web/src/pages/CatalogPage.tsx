@@ -1,8 +1,9 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { ProductCard, type ShopCard } from '../components/ProductCard';
+import { ProductCard, ProductSkeleton, type ShopCard } from '../components/ProductCard';
 import { apiFetch } from '../lib/api';
+import { defaultCatalogKey } from '../lib/catalog';
 
 type Named = { id: string; name: string; slug: string };
 
@@ -18,6 +19,19 @@ export function CatalogPage() {
   const inStock = params.get('inStock') ?? '';
   const min = params.get('min') ?? '';
   const max = params.get('max') ?? '';
+
+  const queryClient = useQueryClient();
+  const cached = queryClient.getQueryData<{ data: ShopCard[]; total: number }>(defaultCatalogKey);
+  const plainBrowse = !q && !brand && !inStock && !min && !max;
+  const seeded =
+    plainBrowse && cached
+      ? {
+          data: categorySlug ? cached.data.filter((item) => item.categorySlug === categorySlug) : cached.data,
+          total: categorySlug
+            ? cached.data.filter((item) => item.categorySlug === categorySlug).length
+            : cached.total,
+        }
+      : undefined;
 
   const categories = useQuery({
     queryKey: ['categories'],
@@ -41,6 +55,7 @@ export function CatalogPage() {
       search.set('limit', '24');
       return apiFetch<{ data: ShopCard[]; total: number }>(`/catalog/products?${search.toString()}`);
     },
+    placeholderData: seeded,
   });
 
   function update(next: Record<string, string>) {
@@ -60,7 +75,7 @@ export function CatalogPage() {
       <p className="text-sm font-semibold tracking-[0.16em] text-pine uppercase">Catalog</p>
       <h1 className="mt-2 text-4xl sm:text-5xl">{title}</h1>
       <p className="mt-2 max-w-2xl text-sm leading-relaxed text-ink/60">
-        {products.isSuccess ? `${total} products. ` : 'Loading the catalog. '}
+        {products.isSuccess ? `${total} ${total === 1 ? 'product' : 'products'}. ` : ''}
         Guests see a suggested retail price. An approved vendor sees the wholesale price and can reserve or buy.
       </p>
 
@@ -138,9 +153,9 @@ export function CatalogPage() {
       {products.isError ? <p className="mt-8 text-clay">The catalog could not be loaded.</p> : null}
       {products.data && products.data.data.length === 0 ? <p className="mt-8 text-ink/70">No products match these filters.</p> : null}
       <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-        {(products.data?.data ?? []).map((product) => (
-          <ProductCard key={product.id} product={product} />
-        ))}
+        {products.isLoading && !products.data
+          ? Array.from({ length: 8 }, (_, index) => <ProductSkeleton key={index} />)
+          : (products.data?.data ?? []).map((product) => <ProductCard key={product.id} product={product} />)}
       </div>
     </section>
   );
