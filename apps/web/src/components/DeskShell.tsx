@@ -23,6 +23,7 @@ export function DeskShell() {
       ? 'warehouse'
       : 'reseller';
   const links = desk === 'admin' ? adminDeskLinks : desk === 'warehouse' ? warehouseDeskLinks : resellerDeskLinks;
+  const deskHome = desk === 'admin' ? '/admin' : desk === 'warehouse' ? '/warehouse' : '/app';
   const title = desk === 'admin' ? 'Owner' : desk === 'warehouse' ? 'Warehouse' : 'Vendor';
   const name = account?.fullName || 'Signed in';
   const business = account?.reseller?.businessName;
@@ -62,7 +63,7 @@ export function DeskShell() {
       {open ? <button type="button" className="fixed inset-0 z-30 bg-black/40 lg:hidden" aria-label="Close menu" onClick={() => setOpen(false)} /> : null}
       <aside className={`${open ? 'fixed inset-y-0 left-0 z-40 flex' : 'hidden'} w-[248px] flex-col border-r border-line bg-white lg:sticky lg:top-0 lg:flex lg:h-screen`}>
         <div className="flex items-center justify-between border-b border-line px-4 py-4">
-          <Logo />
+          <Logo to={deskHome} />
           <button type="button" className="grid h-9 w-9 place-items-center rounded-full hover:bg-mist lg:hidden" aria-label="Close menu" onClick={() => setOpen(false)}>
             <X size={18} />
           </button>
@@ -116,9 +117,6 @@ export function DeskShell() {
               Open vendor desk
             </Link>
           ) : null}
-          <Link className="rounded-lg px-3 py-2 font-medium text-ink/60 hover:bg-mist" to="/" onClick={() => setOpen(false)}>
-            Home
-          </Link>
         </div>
       </aside>
       <div className="min-w-0">

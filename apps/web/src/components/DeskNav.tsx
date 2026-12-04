@@ -4,7 +4,6 @@ import {
   Boxes,
   ClipboardList,
   House,
-  LayoutDashboard,
   MapPin,
   Package,
   Receipt,
@@ -23,8 +22,7 @@ export type DeskLink = {
 };
 
 export const adminDeskLinks: DeskLink[] = [
-  { to: '/', label: 'Home', end: true, group: 'Overview', icon: House },
-  { to: '/admin', label: 'Dashboard', end: true, group: 'Overview', icon: LayoutDashboard },
+  { to: '/admin', label: 'Home', end: true, group: 'Overview', icon: House },
   { to: '/admin/catalog', label: 'Products', group: 'Catalog', icon: Package },
   { to: '/admin/stock', label: 'Stock', group: 'Catalog', icon: Boxes },
   { to: '/admin/delivery', label: 'Delivery price', group: 'Selling', icon: Truck },
@@ -35,8 +33,7 @@ export const adminDeskLinks: DeskLink[] = [
 ];
 
 export const warehouseDeskLinks: DeskLink[] = [
-  { to: '/', label: 'Home', end: true, group: 'Overview', icon: House },
-  { to: '/warehouse', label: 'Dashboard', end: true, group: 'Overview', icon: LayoutDashboard },
+  { to: '/warehouse', label: 'Home', end: true, group: 'Overview', icon: House },
   { to: '/warehouse/queue', label: 'Pick, pack and dispatch', group: 'Floor', icon: ClipboardList },
   { to: '/warehouse/tracking', label: 'Tracking', group: 'Floor', icon: MapPin },
   { to: '/warehouse/stock', label: 'Stock', group: 'Floor', icon: Boxes },
@@ -44,8 +41,7 @@ export const warehouseDeskLinks: DeskLink[] = [
 ];
 
 export const resellerDeskLinks: DeskLink[] = [
-  { to: '/', label: 'Home', end: true, group: 'Overview', icon: House },
-  { to: '/app', label: 'Dashboard', end: true, group: 'Overview', icon: LayoutDashboard },
+  { to: '/app', label: 'Home', end: true, group: 'Overview', icon: House },
   { to: '/catalog', label: 'Products', group: 'Orders', icon: Package },
   { to: '/app/orders', label: 'Reserve and pay', group: 'Orders', icon: Boxes },
   { to: '/app/fulfillment', label: 'Send to customer', group: 'Orders', icon: Truck },

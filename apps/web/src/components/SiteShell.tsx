@@ -161,7 +161,7 @@ export function SiteShell() {
           </div>
           {productsOpen ? (
             <div className="absolute right-0 left-0 top-full z-40 border-t border-line bg-white shadow-[0_16px_40px_rgba(17,17,17,0.08)]">
-              <div className="mx-auto grid max-w-7xl grid-cols-3 gap-3 px-4 py-4 sm:grid-cols-4 lg:grid-cols-7">
+              <div className="mx-auto grid max-w-7xl grid-cols-2 gap-3 px-4 py-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7">
                 <Link to="/catalog" className="group" onClick={() => setProductsOpen(false)}>
                   <span className="grid aspect-square place-items-center overflow-hidden rounded-xl bg-ink text-sm font-semibold text-white">All</span>
                   <span className="mt-2 block text-sm font-semibold">All products</span>
@@ -205,11 +205,17 @@ export function SiteShell() {
             <Link className="py-2 font-semibold" to="/catalog" onClick={() => setOpen(false)}>
               All products
             </Link>
-            {(categories.data?.data ?? []).map((category) => (
-              <Link key={category.id} className="py-2 text-ink/70" to={`/catalog/${category.slug}`} onClick={() => setOpen(false)}>
-                {category.name}
-              </Link>
-            ))}
+            {(categories.data?.data ?? []).map((category) => {
+              const cover = coverByCategory.get(category.slug);
+              return (
+                <Link key={category.id} className="flex items-center gap-3 py-2 text-ink/80" to={`/catalog/${category.slug}`} onClick={() => setOpen(false)}>
+                  <span className="h-10 w-10 shrink-0 overflow-hidden rounded-lg bg-mist">
+                    {cover ? <img src={cover} alt="" className="h-full w-full object-cover" /> : null}
+                  </span>
+                  {category.name}
+                </Link>
+              );
+            })}
             {shopLinks.slice(1).map((link) => (
               <Link key={link.to} className="py-2 font-semibold" to={link.to} onClick={() => setOpen(false)}>
                 {link.label}
@@ -231,40 +237,27 @@ export function SiteShell() {
         <Outlet />
       </main>
       <footer className="bg-ink text-white">
-        <div className="mx-auto max-w-7xl px-4 pt-16">
-          <div className="grid gap-12 border-b border-white/10 pb-12 lg:grid-cols-[1.3fr_1fr_1fr_1fr]">
-            <div>
-              <Logo light />
-              <p className="mt-5 max-w-sm text-sm leading-relaxed text-white/70">
-                RA Reseller is a UK wholesale warehouse. We list the products, keep the stock, pack each order, and deliver it. You sell through your own shop, and your customer pays you.
-              </p>
-            </div>
-            <FooterColumn title="Shop">
-              <FooterLink to="/">Home</FooterLink>
-              <FooterLink to="/catalog">All products</FooterLink>
-              <FooterLink to="/how-it-works">How an order is sent</FooterLink>
-              <FooterLink to="/about">About the warehouse</FooterLink>
-            </FooterColumn>
-            <FooterColumn title="Accounts">
-              <FooterLink to="/register">Apply for a vendor account</FooterLink>
-              <FooterLink to="/sign-in">Sign in</FooterLink>
-              <FooterLink to="/how-it-works">Reserve stock or pay wholesale</FooterLink>
-            </FooterColumn>
-            <FooterColumn title="Company">
-              <FooterLink to="/contact">Contact</FooterLink>
-              <FooterLink to="/terms">Terms</FooterLink>
-              <FooterLink to="/privacy">Privacy</FooterLink>
-            </FooterColumn>
+        <div className="mx-auto grid max-w-7xl gap-8 px-4 py-10 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr]">
+          <div>
+            <Logo light />
+            <p className="mt-4 max-w-xs text-sm text-white/60">UK wholesale warehouse. Prices in pounds.</p>
           </div>
-          <div className="grid gap-4 py-8 text-sm leading-relaxed text-white/65 sm:grid-cols-2 lg:grid-cols-4">
-            <p>Every product in the catalog is listed and stored by RA Reseller.</p>
-            <p>Reserve units for 72 hours with no deposit, or pay the wholesale price online.</p>
-            <p>Delivery is charged at the price we set. Packing is part of the warehouse work and is not a separate fee.</p>
-            <p>We deliver the parcel. Your customer does not create an account on this website.</p>
-          </div>
-          <div className="border-t border-white/10">
-            <p className="py-5 text-xs text-white/45">RA Reseller · United Kingdom · Prices in pounds</p>
-          </div>
+          <FooterColumn title="Shop">
+            <FooterLink to="/">Home</FooterLink>
+            <FooterLink to="/catalog">Products</FooterLink>
+            <FooterLink to="/how-it-works">How it works</FooterLink>
+            <FooterLink to="/about">About</FooterLink>
+          </FooterColumn>
+          <FooterColumn title="Account">
+            <FooterLink to="/register">Apply</FooterLink>
+            <FooterLink to="/sign-in">Sign in</FooterLink>
+            <FooterLink to="/contact">Contact</FooterLink>
+            <FooterLink to="/terms">Terms</FooterLink>
+            <FooterLink to="/privacy">Privacy</FooterLink>
+          </FooterColumn>
+        </div>
+        <div className="border-t border-white/10">
+          <p className="mx-auto max-w-7xl px-4 py-4 text-xs text-white/45">RA Reseller · United Kingdom</p>
         </div>
       </footer>
     </div>
@@ -282,7 +275,7 @@ function FooterColumn({ title, children }: { title: string; children: ReactNode 
 
 function FooterLink({ to, children }: { to: string; children: ReactNode }) {
   return (
-    <Link className="hover:text-white" to={to}>
+    <Link className="w-fit hover:text-white hover:underline" to={to}>
       {children}
     </Link>
   );

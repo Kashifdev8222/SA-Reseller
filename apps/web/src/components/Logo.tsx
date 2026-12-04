@@ -13,9 +13,9 @@ function Mark({ light }: { light: boolean }) {
   );
 }
 
-export function Logo({ light = false }: { light?: boolean }) {
+export function Logo({ light = false, to = '/' }: { light?: boolean; to?: string }) {
   return (
-    <Link to="/" className={`flex shrink-0 items-center gap-3 whitespace-nowrap ${light ? 'text-white' : 'text-ink'}`}>
+    <Link to={to} className={`flex shrink-0 items-center gap-3 whitespace-nowrap ${light ? 'text-white' : 'text-ink'}`}>
       <Mark light={light} />
       <span className="leading-none">
         <span className="block text-[1.15rem] font-extrabold tracking-[-0.04em]">RA</span>
