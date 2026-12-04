@@ -114,10 +114,13 @@ export function ProductPage() {
       </div>
       <div className="min-w-0">
         <p className="text-sm text-ink/55">
-          <Link to={item.categorySlug ? `/catalog/${item.categorySlug}` : '/catalog'}>{item.categoryName ?? 'Catalog'}</Link>
-          {item.brandName ? ` · ${item.brandName}` : ''}
+          <Link to="/" className="hover:text-ink">Home</Link>
+          {' / '}
+          <Link to={item.categorySlug ? `/catalog/${item.categorySlug}` : '/catalog'} className="hover:text-ink">{item.categoryName ?? 'Catalog'}</Link>
+          {item.brandName ? ` / ${item.brandName}` : ''}
         </p>
-        <h1 className="mt-2 text-4xl text-pine-deep">{item.name}</h1>
+        <h1 className="mt-2 text-4xl tracking-tight">{item.name}</h1>
+        <p className="mt-2 text-sm text-ink/50">Stored in the UK warehouse and sent by RA Reseller.</p>
         <p className="mt-4 max-w-xl text-lg leading-relaxed text-ink/75">{item.description}</p>
         {variant ? (
           <div className="mt-8 rounded-3xl bg-white p-6 shadow-sm ring-1 ring-black/5">

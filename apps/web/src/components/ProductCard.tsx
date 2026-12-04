@@ -55,6 +55,7 @@ export function ProductCard({ product }: { product: ShopCard }) {
       <div className="px-3.5 pt-3 pb-4">
         <p className="text-[11px] font-semibold tracking-[0.12em] text-ink/40 uppercase">{product.brandName ?? 'RA Reseller'}</p>
         <h3 className="mt-1 line-clamp-2 min-h-10 text-[15px] leading-5 font-semibold tracking-normal">{product.name}</h3>
+        {product.categoryName ? <p className="mt-1 text-xs text-ink/45">{product.categoryName}</p> : null}
         <p className="mt-2 text-lg font-extrabold tracking-tight">{price}</p>
         <p className="text-xs text-ink/45">{trade ? 'Wholesale' : 'Suggested retail'}</p>
       </div>
