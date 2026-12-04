@@ -41,31 +41,25 @@ export function HomePage() {
 
   return (
     <div className="bg-[#f6f3ee]">
-      <section className="mx-auto grid max-w-7xl items-stretch gap-4 px-4 py-6 lg:grid-cols-[1.05fr_0.95fr] lg:py-8">
-        <div className="flex flex-col justify-between rounded-[28px] bg-[#161616] px-7 py-10 text-white sm:px-10 sm:py-12">
-          <div>
-            <p className="text-xs font-semibold tracking-[0.2em] text-white/55 uppercase">UK wholesale warehouse</p>
-            <h1 className="mt-4 max-w-xl text-4xl leading-[1.05] font-extrabold tracking-tight sm:text-6xl">
-              Buy the stock. We store it and send it.
-            </h1>
-            <p className="mt-5 max-w-md text-base leading-relaxed text-white/75 sm:text-lg">
-              RA Reseller lists the products and keeps them in the United Kingdom. You sell them on your own shop. Your customer pays you. We pack the order and deliver it.
-            </p>
-          </div>
-          <div className="mt-8 flex flex-wrap gap-3">
-            <Link to="/catalog" className="btn btn-light px-5 py-3">
+      <section className="mx-auto grid max-w-7xl items-center gap-8 px-4 py-8 lg:grid-cols-2 lg:py-12">
+        <div>
+          <p className="text-xs font-semibold tracking-[0.2em] text-pine uppercase">UK wholesale warehouse</p>
+          <h1 className="mt-3 max-w-xl text-4xl leading-[1.08] font-extrabold tracking-tight sm:text-5xl">
+            Buy the stock. We store it and send it.
+          </h1>
+          <p className="mt-4 max-w-lg text-base leading-relaxed text-ink/70">
+            RA Reseller lists the products and keeps them in the United Kingdom. You sell them on your own shop. Your customer pays you. We pack the order and deliver it.
+          </p>
+          <div className="mt-7 flex flex-wrap gap-3">
+            <Link to="/catalog" className="btn px-5 py-3">
               Browse the catalog
             </Link>
-            <Link to="/register" className="btn btn-line px-5 py-3">
+            <Link to="/register" className="btn btn-ghost px-5 py-3">
               Apply to buy wholesale
             </Link>
           </div>
         </div>
-        <div className="grid min-h-[420px] grid-cols-2 gap-3">
-          <img src="/catalog/table-lamp.jpg" alt="" className="col-span-2 h-64 w-full rounded-[28px] object-cover sm:h-72" />
-          <img src="/catalog/steel-kettle.jpg" alt="" className="h-40 w-full rounded-[24px] object-cover sm:h-48" />
-          <img src="/catalog/cotton-towels.jpg" alt="" className="h-40 w-full rounded-[24px] object-cover sm:h-48" />
-        </div>
+        <img src="/catalog/table-lamp.jpg" alt="Table lamp from the RA Reseller warehouse" className="mx-auto aspect-[3/4] w-full max-w-md rounded-3xl object-cover object-center" />
       </section>
 
       <section className="mx-auto max-w-7xl px-4 pb-2">
@@ -94,11 +88,11 @@ export function HomePage() {
             All products
           </Link>
         </div>
-        <div className="mt-5 flex gap-3 overflow-x-auto pb-1">
+        <div className="mt-5 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
           {(categories.data?.data ?? []).map((category) => {
             const cover = coverByCategory.get(category.slug);
             return (
-              <Link key={category.id} to={`/catalog/${category.slug}`} className="w-36 shrink-0">
+              <Link key={category.id} to={`/catalog/${category.slug}`}>
                 <span className="block aspect-square overflow-hidden rounded-2xl bg-white">
                   {cover ? <img src={cover} alt="" className="h-full w-full object-cover" /> : null}
                 </span>
