@@ -83,10 +83,10 @@ export function ProductPage() {
 
   return (
     <section className="mx-auto grid max-w-6xl items-start gap-8 px-4 py-8 lg:grid-cols-2">
-      <div className="overflow-hidden rounded-3xl bg-white shadow-sm ring-1 ring-black/5">
+      <div className="min-w-0 overflow-hidden rounded-3xl bg-white shadow-sm ring-1 ring-black/5">
         <ProductPhoto name={item.name} imagePath={item.imagePath} />
       </div>
-      <div>
+      <div className="min-w-0">
         <p className="text-sm text-ink/55">
           <Link to={item.categorySlug ? `/catalog/${item.categorySlug}` : '/catalog'}>{item.categoryName ?? 'Catalog'}</Link>
           {item.brandName ? ` · ${item.brandName}` : ''}
