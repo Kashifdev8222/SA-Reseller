@@ -41,25 +41,33 @@ export function HomePage() {
 
   return (
     <div className="bg-[#f6f3ee]">
-      <section className="mx-auto grid max-w-7xl items-center gap-8 px-4 py-8 lg:grid-cols-2 lg:py-12">
-        <div>
-          <p className="text-xs font-semibold tracking-[0.2em] text-pine uppercase">UK wholesale warehouse</p>
-          <h1 className="mt-3 max-w-xl text-4xl leading-[1.08] font-extrabold tracking-tight sm:text-5xl">
-            Buy the stock. We store it and send it.
-          </h1>
-          <p className="mt-4 max-w-lg text-base leading-relaxed text-ink/70">
-            RA Reseller lists the products and keeps them in the United Kingdom. You sell them on your own shop. Your customer pays you. We pack the order and deliver it.
-          </p>
-          <div className="mt-7 flex flex-wrap gap-3">
-            <Link to="/catalog" className="btn px-5 py-3">
-              Browse the catalog
-            </Link>
-            <Link to="/register" className="btn btn-ghost px-5 py-3">
-              Apply to buy wholesale
-            </Link>
+      <section className="relative isolate overflow-hidden bg-[#1c1916] text-white">
+        <img src="/catalog/wool-throw.jpg" alt="" className="absolute inset-0 h-full w-full object-cover" />
+        <div className="absolute inset-0 bg-gradient-to-r from-[#1c1916] via-[#1c1916]/92 to-[#1c1916]/40" />
+        <div className="relative mx-auto grid min-h-[580px] max-w-7xl items-center gap-10 px-4 py-14 lg:grid-cols-[1.05fr_0.95fr]">
+          <div className="max-w-xl">
+            <p className="text-xs font-semibold tracking-[0.2em] text-white/70 uppercase">UK wholesale warehouse</p>
+            <h1 className="mt-4 text-4xl leading-[1.05] font-extrabold tracking-tight sm:text-6xl">
+              Buy the stock. We store it and send it.
+            </h1>
+            <p className="mt-5 max-w-lg text-lg leading-relaxed text-white/80">
+              RA Reseller lists the products and keeps them in the United Kingdom. You sell them on your own shop. Your customer pays you. We pack the order and deliver it.
+            </p>
+            <div className="mt-8 flex flex-wrap gap-3">
+              <Link to="/catalog" className="btn btn-light px-5 py-3">
+                Browse the catalog
+              </Link>
+              <Link to="/register" className="btn btn-line px-5 py-3">
+                Apply to buy wholesale
+              </Link>
+            </div>
           </div>
+          <img
+            src="/catalog/table-lamp.jpg"
+            alt="Table lamp stored in the RA Reseller warehouse"
+            className="mx-auto h-[460px] w-auto max-w-full rounded-[1.75rem] object-contain shadow-[0_24px_60px_rgba(0,0,0,0.35)]"
+          />
         </div>
-        <img src="/catalog/table-lamp.jpg" alt="Table lamp from the RA Reseller warehouse" className="mx-auto aspect-[3/4] w-full max-w-md rounded-3xl object-cover object-center" />
       </section>
 
       <section className="mx-auto max-w-7xl px-4 pb-2">

@@ -174,6 +174,7 @@ export function AdminCatalogPage() {
           {showAdd ? 'Close form' : 'Add product'}
         </button>
       </div>
+      <CategoriesPanel />
       {message ? <p className="mt-3 text-sm text-pine">{message}</p> : null}
       {showAdd ? (
         <form
@@ -407,6 +408,89 @@ export function AdminCatalogPage() {
         </div>
       ) : null}
     </DeskFrame>
+  );
+}
+
+function CategoriesPanel() {
+  const queryClient = useQueryClient();
+  const categories = useQuery({
+    queryKey: ['categories'],
+    queryFn: () => apiFetch<{ data: { id: string; name: string; slug: string }[] }>('/catalog/categories'),
+  });
+  const [name, setName] = useState('');
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editName, setEditName] = useState('');
+  const create = useMutation({
+    mutationFn: () => apiFetch('/admin/categories', { method: 'POST', body: JSON.stringify({ name }) }),
+    onSuccess: () => {
+      setName('');
+      queryClient.invalidateQueries({ queryKey: ['categories'] });
+    },
+  });
+  const save = useMutation({
+    mutationFn: () => apiFetch(`/admin/categories/${editingId}`, { method: 'PATCH', body: JSON.stringify({ name: editName }) }),
+    onSuccess: () => {
+      setEditingId(null);
+      queryClient.invalidateQueries({ queryKey: ['categories'] });
+    },
+  });
+
+  return (
+    <section className="mt-4 rounded-xl border border-line bg-white p-4">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h2 className="text-base">Categories</h2>
+          <p className="mt-1 text-sm text-ink/55">These names appear in the Products menu on the shop.</p>
+        </div>
+        <form
+          className="flex gap-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (name.trim()) create.mutate();
+          }}
+        >
+          <input className="field w-48" placeholder="New category" value={name} onChange={(event) => setName(event.target.value)} />
+          <button className="btn" type="submit" disabled={create.isPending}>
+            Add
+          </button>
+        </form>
+      </div>
+      {create.isError ? <p className="mt-2 text-sm text-clay">{create.error instanceof ApiError ? create.error.message : 'The category could not be saved.'}</p> : null}
+      <div className="mt-3 grid gap-2 sm:grid-cols-2">
+        {(categories.data?.data ?? []).map((category) => (
+          <div key={category.id} className="flex items-center gap-2 rounded-lg border border-line px-3 py-2">
+            {editingId === category.id ? (
+              <form
+                className="flex min-w-0 flex-1 gap-2"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  save.mutate();
+                }}
+              >
+                <input className="field" value={editName} onChange={(event) => setEditName(event.target.value)} />
+                <button className="btn" type="submit" disabled={save.isPending}>
+                  Save
+                </button>
+              </form>
+            ) : (
+              <>
+                <p className="min-w-0 flex-1 truncate text-sm font-semibold">{category.name}</p>
+                <button
+                  type="button"
+                  className="text-sm font-semibold text-pine"
+                  onClick={() => {
+                    setEditingId(category.id);
+                    setEditName(category.name);
+                  }}
+                >
+                  Edit
+                </button>
+              </>
+            )}
+          </div>
+        ))}
+      </div>
+    </section>
   );
 }
 

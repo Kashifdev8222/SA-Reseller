@@ -258,6 +258,25 @@ export function catalogRouter(env: ApiEnv, resolveActor?: AuthResolver) {
     }),
   );
 
+  router.patch(
+    '/admin/categories/:id',
+    auth,
+    requirePermission('catalog.write'),
+    asyncRoute(async (req, res) => {
+      const body = namedRecordSchema.parse(req.body);
+      const supabase = getServiceClient(env);
+      const { data, error } = await supabase
+        .from('categories')
+        .update({ name: body.name })
+        .eq('id', req.params.id)
+        .select('id, name, slug')
+        .maybeSingle();
+      if (error) throw new AppError(409, 'CONFLICT', 'The category could not be saved.');
+      if (!data) throw new AppError(404, 'NOT_FOUND', 'Category not found.');
+      res.json({ data });
+    }),
+  );
+
   router.post(
     '/admin/brands',
     auth,

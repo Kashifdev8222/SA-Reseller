@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ChevronDown, Clock, Menu, PoundSterling, Search, Warehouse, X } from 'lucide-react';
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { useAccount } from '../lib/account';
 import { apiFetch } from '../lib/api';
@@ -17,54 +17,34 @@ const shopLinks = [
   { to: '/about', label: 'About' },
 ];
 
-function ProductsMenu({ categories, onNavigate }: { categories: Category[]; onNavigate?: () => void }) {
-  const [open, setOpen] = useState(false);
-  return (
-    <div className="relative" onMouseEnter={() => setOpen(true)} onMouseLeave={() => setOpen(false)}>
-      <button
-        type="button"
-        className="inline-flex items-center gap-1 rounded-full px-3.5 py-2 text-sm font-semibold text-ink/70 hover:bg-mist hover:text-ink"
-        aria-expanded={open}
-        onClick={() => setOpen((value) => !value)}
-      >
-        Products
-        <ChevronDown size={14} />
-      </button>
-      {open ? (
-        <div className="absolute top-full left-0 z-40 w-56 pt-2">
-          <div className="rounded-2xl border border-line bg-white p-2 shadow-[0_12px_32px_rgba(17,17,17,0.12)]">
-            <Link
-              to="/catalog"
-              className="block rounded-lg px-3 py-2 text-sm font-semibold hover:bg-mist"
-              onClick={() => {
-                setOpen(false);
-                onNavigate?.();
-              }}
-            >
-              All products
-            </Link>
-            {categories.map((category) => (
-              <Link
-                key={category.id}
-                to={`/catalog/${category.slug}`}
-                className="block rounded-lg px-3 py-2 text-sm hover:bg-mist"
-                onClick={() => {
-                  setOpen(false);
-                  onNavigate?.();
-                }}
-              >
-                {category.name}
-              </Link>
-            ))}
-          </div>
-        </div>
-      ) : null}
-    </div>
-  );
-}
-
 export function SiteShell() {
   const [open, setOpen] = useState(false);
+  const [productsOpen, setProductsOpen] = useState(false);
+  const menuRef = useRef<HTMLElement>(null);
+  const closeTimer = useRef<number | null>(null);
+  const openProducts = () => {
+    if (closeTimer.current) window.clearTimeout(closeTimer.current);
+    setProductsOpen(true);
+  };
+  const scheduleClose = () => {
+    if (closeTimer.current) window.clearTimeout(closeTimer.current);
+    closeTimer.current = window.setTimeout(() => setProductsOpen(false), 160);
+  };
+  useEffect(() => {
+    if (!productsOpen) return;
+    const onPointer = (event: MouseEvent) => {
+      if (!menuRef.current?.contains(event.target as Node)) setProductsOpen(false);
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setProductsOpen(false);
+    };
+    document.addEventListener('mousedown', onPointer);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onPointer);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [productsOpen]);
   const [query, setQuery] = useState('');
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -74,6 +54,13 @@ export function SiteShell() {
     queryKey: ['categories'],
     queryFn: () => apiFetch<{ data: Category[] }>('/catalog/categories'),
   });
+  const catalog = useQuery({ queryKey: defaultCatalogKey, queryFn: fetchDefaultCatalog });
+  const coverByCategory = new Map<string, string>();
+  for (const product of catalog.data?.data ?? []) {
+    if (product.categorySlug && product.imagePath && !coverByCategory.has(product.categorySlug)) {
+      coverByCategory.set(product.categorySlug, product.imagePath);
+    }
+  }
   useEffect(() => {
     void queryClient.prefetchQuery({ queryKey: defaultCatalogKey, queryFn: fetchDefaultCatalog });
   }, [queryClient]);
@@ -112,33 +99,6 @@ export function SiteShell() {
       <header className="sticky top-0 z-30 border-b border-line bg-white/95 backdrop-blur">
         <div className="mx-auto flex max-w-7xl items-center gap-4 px-4 py-3.5">
           <Logo />
-          <nav className="hidden items-center gap-1 lg:flex">
-            <NavLink
-              to="/"
-              end
-              className={({ isActive }) =>
-                isActive
-                  ? 'rounded-full bg-mist px-3.5 py-2 text-sm font-semibold'
-                  : 'rounded-full px-3.5 py-2 text-sm font-semibold text-ink/70 hover:bg-mist hover:text-ink'
-              }
-            >
-              Home
-            </NavLink>
-            <ProductsMenu categories={categories.data?.data ?? []} />
-            {shopLinks.slice(1).map((link) => (
-              <NavLink
-                key={link.to}
-                to={link.to}
-                className={({ isActive }) =>
-                  isActive
-                    ? 'rounded-full bg-mist px-3.5 py-2 text-sm font-semibold'
-                    : 'rounded-full px-3.5 py-2 text-sm font-semibold text-ink/70 hover:bg-mist hover:text-ink'
-                }
-              >
-                {link.label}
-              </NavLink>
-            ))}
-          </nav>
           <form className="hidden min-w-0 flex-1 md:block" onSubmit={search}>
             <div className="search-bar">
               <Search className="shrink-0 text-ink/40" size={18} />
@@ -166,6 +126,61 @@ export function SiteShell() {
             {open ? <X size={18} /> : <Menu size={18} />}
           </button>
         </div>
+        <nav ref={menuRef} className="relative hidden border-t border-line lg:block" onMouseLeave={scheduleClose}>
+          <div className="mx-auto flex max-w-7xl items-center gap-1 px-4">
+            <NavLink
+              to="/"
+              end
+              className={({ isActive }) =>
+                isActive ? 'border-b-2 border-ink px-3 py-3 text-sm font-semibold' : 'border-b-2 border-transparent px-3 py-3 text-sm font-semibold text-ink/70 hover:text-ink'
+              }
+            >
+              Home
+            </NavLink>
+            <button
+              type="button"
+              className="inline-flex items-center gap-1 border-b-2 border-transparent px-3 py-3 text-sm font-semibold text-ink/70 hover:text-ink"
+              aria-expanded={productsOpen}
+              onMouseEnter={openProducts}
+              onClick={openProducts}
+            >
+              Products
+              <ChevronDown size={14} />
+            </button>
+            {shopLinks.slice(1).map((link) => (
+              <NavLink
+                key={link.to}
+                to={link.to}
+                className={({ isActive }) =>
+                  isActive ? 'border-b-2 border-ink px-3 py-3 text-sm font-semibold' : 'border-b-2 border-transparent px-3 py-3 text-sm font-semibold text-ink/70 hover:text-ink'
+                }
+              >
+                {link.label}
+              </NavLink>
+            ))}
+          </div>
+          {productsOpen ? (
+            <div className="absolute right-0 left-0 top-full z-40 border-t border-line bg-white shadow-[0_16px_40px_rgba(17,17,17,0.08)]">
+              <div className="mx-auto grid max-w-7xl grid-cols-3 gap-3 px-4 py-4 sm:grid-cols-4 lg:grid-cols-7">
+                <Link to="/catalog" className="group" onClick={() => setProductsOpen(false)}>
+                  <span className="grid aspect-square place-items-center overflow-hidden rounded-xl bg-ink text-sm font-semibold text-white">All</span>
+                  <span className="mt-2 block text-sm font-semibold">All products</span>
+                </Link>
+                {(categories.data?.data ?? []).map((category) => {
+                  const cover = coverByCategory.get(category.slug);
+                  return (
+                    <Link key={category.id} to={`/catalog/${category.slug}`} className="group" onClick={() => setProductsOpen(false)}>
+                      <span className="block aspect-square overflow-hidden rounded-xl bg-mist">
+                        {cover ? <img src={cover} alt="" className="h-full w-full object-cover" /> : null}
+                      </span>
+                      <span className="mt-2 block text-sm font-semibold">{category.name}</span>
+                    </Link>
+                  );
+                })}
+              </div>
+            </div>
+          ) : null}
+        </nav>
         <form className="mx-auto max-w-7xl px-4 pb-3 md:hidden" onSubmit={search}>
           <div className="search-bar">
             <Search className="shrink-0 text-ink/40" size={18} />
