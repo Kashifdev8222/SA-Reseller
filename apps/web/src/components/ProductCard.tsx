@@ -40,14 +40,14 @@ export function ProductCard({ product }: { product: ShopCard }) {
   return (
     <Link
       to={`/catalog/product/${product.slug}`}
-      className="block min-w-0 overflow-hidden rounded-lg bg-white"
+      className="block min-w-0 overflow-hidden rounded-2xl bg-white"
     >
       <div className="bg-[#f3f3f3]">
         <ProductPhoto name={product.name} imagePath={product.imagePath} />
       </div>
-      <div className="px-1 pt-2 pb-3">
-        <p className="text-sm font-medium">{price}</p>
-        <h3 className="mt-1 line-clamp-2 text-sm leading-5 text-ink/80">{product.name}</h3>
+      <div className="px-3 pt-3 pb-4">
+        <p className="text-base font-semibold">{price}</p>
+        <h3 className="mt-1 line-clamp-2 text-sm leading-5">{product.name}</h3>
         <p className="mt-1 text-xs text-ink/45">{product.brandName ?? 'RA Reseller'}</p>
         <p className={`mt-1 text-xs ${product.inStock ? 'text-ok' : 'text-ink/40'}`}>{product.inStock ? (trade ? 'Wholesale · in stock' : 'Suggested retail · in stock') : 'Out of stock'}</p>
       </div>

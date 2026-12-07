@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ChevronDown, Menu, Search, X } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { Link, Outlet, useNavigate } from 'react-router-dom';
+import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { useAccount } from '../lib/account';
 import { apiFetch } from '../lib/api';
 import { defaultCatalogKey, fetchDefaultCatalog } from '../lib/catalog';
@@ -81,55 +81,70 @@ export function SiteShell() {
   return (
     <div className="min-h-screen bg-[#eef2f2] text-ink">
       <header className="sticky top-0 z-30 border-b border-line bg-white">
-        <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-2.5">
+        <div className="mx-auto flex max-w-7xl items-center gap-3 px-4 py-3">
           <Logo />
-          <div ref={menuRef} className="relative hidden sm:block" onMouseLeave={scheduleClose}>
-            <button
-              type="button"
-              className="inline-flex items-center gap-1 rounded-lg px-3 py-2 text-sm font-medium hover:bg-mist"
-              aria-expanded={productsOpen}
-              onClick={() => setProductsOpen((value) => !value)}
-            >
-              Catalogue
-              <ChevronDown size={14} />
-            </button>
+          <div ref={menuRef} className="relative hidden min-w-0 flex-1 md:block" onMouseLeave={scheduleClose}>
+            <form className="flex h-[52px] items-center rounded-full border border-[#e4e4e4] bg-[#f4f6f6] pr-1 pl-1" onSubmit={search}>
+              <button
+                type="button"
+                className="inline-flex shrink-0 items-center gap-1 rounded-full px-4 py-2 text-sm font-semibold"
+                aria-expanded={productsOpen}
+                onClick={() => setProductsOpen((value) => !value)}
+              >
+                Catalogue
+                <ChevronDown size={15} />
+              </button>
+              <span className="h-6 w-px bg-[#d7d7d7]" />
+              <Search className="ml-3 shrink-0 text-ink/40" size={18} />
+              <label className="sr-only" htmlFor="catalog-search">
+                Search the catalog
+              </label>
+              <input
+                id="catalog-search"
+                className="min-w-0 flex-1 bg-transparent px-3 text-sm outline-none"
+                placeholder="Search products"
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+              />
+              <button type="submit" className="rounded-full bg-ink px-4 py-2 text-sm font-semibold text-white">
+                Search
+              </button>
+            </form>
             {productsOpen ? (
-              <div className="absolute top-full left-0 z-40 mt-2 w-[22rem] rounded-xl border border-line bg-white p-4 shadow-[0_12px_32px_rgba(17,17,17,0.08)]">
-                <div className="flex flex-wrap gap-4">
-                  <Link to="/catalog" className="flex w-[4.5rem] flex-col items-center gap-2 text-center" onClick={() => setProductsOpen(false)}>
-                    <img src="/catalog/cotton-tote.jpg" alt="" className="h-14 w-14 rounded-full object-cover" />
-                    <span className="text-xs leading-4">All</span>
+              <div className="absolute top-[calc(100%+10px)] right-0 left-0 z-40 rounded-2xl border border-line bg-white p-4 shadow-[0_16px_40px_rgba(17,17,17,0.12)]">
+                <div className="grid grid-cols-4 gap-3 xl:grid-cols-7">
+                  <Link to="/catalog" className="text-center" onClick={() => setProductsOpen(false)}>
+                    <img src="/catalog/cotton-tote.jpg" alt="" className="aspect-square w-full rounded-2xl object-cover" />
+                    <span className="mt-2 block text-sm font-semibold">All products</span>
                   </Link>
                   {(categories.data?.data ?? []).map((category) => (
-                    <Link
-                      key={category.id}
-                      to={`/catalog/${category.slug}`}
-                      className="flex w-[4.5rem] flex-col items-center gap-2 text-center"
-                      onClick={() => setProductsOpen(false)}
-                    >
-                      <img src={categoryCover(category.slug, coverByCategory.get(category.slug))} alt="" className="h-14 w-14 rounded-full object-cover" />
-                      <span className="text-xs leading-4">{category.name}</span>
+                    <Link key={category.id} to={`/catalog/${category.slug}`} className="text-center" onClick={() => setProductsOpen(false)}>
+                      <img
+                        src={categoryCover(category.slug, coverByCategory.get(category.slug))}
+                        alt=""
+                        className="aspect-square w-full rounded-2xl object-cover"
+                      />
+                      <span className="mt-2 block text-sm font-semibold">{category.name}</span>
                     </Link>
                   ))}
                 </div>
               </div>
             ) : null}
           </div>
-          <form className="hidden min-w-0 flex-1 md:block" onSubmit={search}>
-            <div className="search-bar">
-              <Search className="shrink-0 text-ink/40" size={18} />
-              <label className="sr-only" htmlFor="catalog-search">
-                Search the catalog
-              </label>
-              <input
-                id="catalog-search"
-                placeholder="Search products"
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-              />
-              <button type="submit">Search</button>
-            </div>
-          </form>
+          <nav className="hidden items-center gap-1 lg:flex">
+            {shopLinks.map((link) => (
+              <NavLink
+                key={link.to}
+                to={link.to}
+                end={link.end}
+                className={({ isActive }) =>
+                  isActive ? 'rounded-full bg-mist px-3 py-2 text-sm font-semibold' : 'rounded-full px-3 py-2 text-sm font-semibold text-ink/70 hover:bg-mist hover:text-ink'
+                }
+              >
+                {link.label}
+              </NavLink>
+            ))}
+          </nav>
           <div className="hidden md:block">
             <AccountLinks signedIn={Boolean(session)} roles={roles} permissions={permissions} onSignOut={signOut} />
           </div>
@@ -142,6 +157,16 @@ export function SiteShell() {
             {open ? <X size={18} /> : <Menu size={18} />}
           </button>
         </div>
+        <nav className="mx-auto hidden max-w-7xl flex-wrap items-center gap-1 px-2 md:flex">
+          <Link to="/catalog" className="shrink-0 px-3 py-3 text-sm font-medium text-ink/70 hover:text-ink">
+            All products
+          </Link>
+          {(categories.data?.data ?? []).map((category) => (
+            <Link key={category.id} to={`/catalog/${category.slug}`} className="shrink-0 px-3 py-3 text-sm font-medium text-ink/70 hover:text-ink">
+              {category.name}
+            </Link>
+          ))}
+        </nav>
         <form className="mx-auto max-w-6xl px-4 pb-3 md:hidden" onSubmit={search}>
           <div className="search-bar">
             <Search className="shrink-0 text-ink/40" size={18} />
