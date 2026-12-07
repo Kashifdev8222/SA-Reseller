@@ -27,6 +27,7 @@ export function Home() {
   return (
     <PublicShell>
       <main>
+        <div className="first-screen">
         <section className="home-hero">
           <img
             src={warehouseImage}
@@ -100,6 +101,7 @@ export function Home() {
             </div>
           </div>
         </section>
+        </div>
         <section className="container category-section">
           <SectionTitle
             eyebrow="FIND YOUR NEXT BESTSELLER"
