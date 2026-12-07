@@ -1,21 +1,13 @@
 import { Link } from "./router";
-import { ArrowUpRight, Box, Check, ChevronRight } from "lucide-react";
+import { ArrowUpRight, Box, Check, ChevronRight, Layers3 } from "lucide-react";
 import { Button } from "./button";
 import { money, type Product } from "./platform";
+import { productImages } from "./assets";
 export function Brand({ inverse = false }: { inverse?: boolean }) {
   return (
     <Link to="/" className={`brand ${inverse ? "brand-inverse" : ""}`}>
       <span className="brand-symbol">
-        <svg width="35" height="38" viewBox="0 0 48 48" aria-hidden="true">
-          <rect width="48" height="48" rx="12" fill={inverse ? "#ffffff" : "#111111"} />
-          <path fill="#007782" d="M24 10.5 37.5 18.2 24 25.9 10.5 18.2 24 10.5Z" />
-          <path fill={inverse ? "#111111" : "#ffffff"} d="M11.6 20.2 22.4 26.4v12.4L11.6 32.6V20.2Z" />
-          <path
-            fill={inverse ? "#111111" : "#ffffff"}
-            opacity="0.78"
-            d="M25.6 26.4 36.4 20.2v12.4L25.6 38.8V26.4Z"
-          />
-        </svg>
+        <Layers3 size={25} />
       </span>
       <span>
         RA<span className="brand-light">Reseller</span>
@@ -45,10 +37,10 @@ export function ProductImage({
   product,
   className = "",
 }: {
-  product: Product & { imageUrl?: string };
+  product: Product;
   className?: string;
 }) {
-  const src = product.imageUrl || "/catalog/steel-kettle.jpg";
+  const src = productImages[product.image] ?? productImages[0];
   return <img className={className} src={src} alt={product.name} loading="lazy" />;
 }
 export function ProductCard({

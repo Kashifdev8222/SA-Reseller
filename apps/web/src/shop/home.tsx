@@ -15,6 +15,7 @@ import {
   LampDesk,
 } from "lucide-react";
 import { Button } from "./button";
+import { warehouseImage } from "./assets";
 import { useLiveCatalog } from "./live";
 import { PublicShell } from "./public-shell";
 import { CheckLine, PageLink, ProductCard, SectionTitle } from "./primitives";
@@ -27,7 +28,7 @@ export function Home() {
       <main>
         <section className="home-hero">
           <img
-            src="/hero.jpg"
+            src={warehouseImage}
             alt="RA Reseller warehouse team preparing customer orders"
             className="hero-photo"
           />
@@ -233,7 +234,7 @@ export function Home() {
                 Our fulfilment services <ArrowRight />
               </PageLink>
             </div>
-            <img src="/hero.jpg" alt="Modern UK fulfilment warehouse" loading="lazy" />
+            <img src={warehouseImage} alt="Modern UK fulfilment warehouse" loading="lazy" />
           </div>
         </section>
         <section className="container faq-home">
