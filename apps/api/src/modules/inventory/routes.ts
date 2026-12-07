@@ -44,6 +44,8 @@ export function inventoryRouter(env: ApiEnv, resolveActor?: AuthResolver) {
     requirePermission('settings.manage'),
     asyncRoute(async (req, res) => {
       const body = warehouseWriteSchema.parse(req.body);
+      const code = asRaBrand(body.code);
+      const name = asRaBrand(body.name);
       const supabase = getServiceClient(env);
       if (body.isDefault) {
         await supabase.from('warehouses').update({ is_default: false }).eq('is_default', true);
@@ -51,8 +53,8 @@ export function inventoryRouter(env: ApiEnv, resolveActor?: AuthResolver) {
       const { data, error } = await supabase
         .from('warehouses')
         .insert({
-          code: body.code,
-          name: body.name,
+          code,
+          name,
           line1: body.line1 ?? null,
           city: body.city ?? null,
           postal_code: body.postalCode ?? null,
@@ -214,6 +216,10 @@ export function inventoryRouter(env: ApiEnv, resolveActor?: AuthResolver) {
   );
 
   return router;
+}
+
+function asRaBrand(value: string) {
+  return value.replace(/\bSA\b/g, 'RA');
 }
 
 function firstOf<T>(value: T | T[] | null | undefined): T | null {

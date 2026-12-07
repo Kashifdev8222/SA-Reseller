@@ -356,7 +356,7 @@ INSERT INTO public.warehouses (id, code, name, line1, city, postal_code, country
 VALUES (
   '10000000-0000-4000-8000-000000000001',
   'HQ',
-  'SA Warehouse',
+  'RA Warehouse',
   'Main warehouse',
   'London',
   'E1',

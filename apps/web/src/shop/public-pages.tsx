@@ -16,6 +16,7 @@ import { ApiError, apiFetch } from "../lib/api";
 import { money } from "./platform";
 import { fetchMe, homeFor } from "./account";
 import { useLiveCatalog } from "./live";
+import { useSession } from "../lib/session";
 import { getBrowserSupabase } from "../lib/supabase";
 import { Crumb, PageLink, ProductImage, Status } from "./primitives";
 import { PublicShell } from "./public-shell";
@@ -240,7 +241,7 @@ export function AccountPage({ type }: { type: "register" | "login" | "forgot-pas
     <PublicShell>
       <main className="auth-layout">
         <div className="eyebrow text-primary">
-          {register ? "YOUR NEXT BUSINESS PARTNER" : "WELCOME TO SA RESELLER"}
+          {register ? "YOUR NEXT BUSINESS PARTNER" : "WELCOME TO RA RESELLER"}
         </div>
         <h1 className="mt-3">
           {register
@@ -281,7 +282,7 @@ export function AccountPage({ type }: { type: "register" | "login" | "forgot-pas
                 if (!supabase) throw new Error("Sign-in is not configured.");
                 if (forgot) {
                   const { error: resetError } = await supabase.auth.resetPasswordForEmail(email, {
-                    redirectTo: `${window.location.origin}/login`,
+                    redirectTo: `${window.location.origin}/set-password`,
                   });
                   if (resetError) throw resetError;
                   setDone(true);
@@ -407,6 +408,81 @@ export function AccountPage({ type }: { type: "register" | "login" | "forgot-pas
     </PublicShell>
   );
 }
+export function SetPasswordPage() {
+  const { ready, session } = useSession();
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  return (
+    <PublicShell>
+      <main className="auth-layout">
+        <div className="eyebrow text-primary">RA RESELLER</div>
+        <h1 className="mt-3">Set your password.</h1>
+        <p>Choose a password for this account, then you can sign in with it.</p>
+        {!ready ? (
+          <p>Checking the link…</p>
+        ) : !session ? (
+          <div className="info-callout">
+            <h3>This link did not open a password form.</h3>
+            <p>Ask an administrator to set the password in the portal, then sign in.</p>
+            <PageLink to="/login">Back to login</PageLink>
+          </div>
+        ) : (
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              const form = new FormData(event.currentTarget);
+              const password = String(form.get("password") ?? "");
+              const confirm = String(form.get("confirm") ?? "");
+              setError("");
+              if (password.length < 8) {
+                setError("Use at least 8 characters.");
+                return;
+              }
+              if (password !== confirm) {
+                setError("The two passwords do not match.");
+                return;
+              }
+              const supabase = getBrowserSupabase();
+              if (!supabase) {
+                setError("Sign-in is not configured.");
+                return;
+              }
+              setBusy(true);
+              const run = async () => {
+                const { error: updateError } = await supabase.auth.updateUser({ password });
+                if (updateError) throw updateError;
+                sessionStorage.removeItem("ra-auth-type");
+                const me = await fetchMe();
+                queryClient.setQueryData(["me", session.user.id], { data: me });
+                const next = homeFor(me);
+                if (next === "/admin" || next === "/reseller" || next === "/warehouse") navigate({ to: next });
+              };
+              run()
+                .catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "That did not work."))
+                .finally(() => setBusy(false));
+            }}
+          >
+            <div className="field">
+              <label>New password</label>
+              <input name="password" type="password" minLength={8} required autoComplete="new-password" />
+            </div>
+            <div className="field">
+              <label>Confirm password</label>
+              <input name="confirm" type="password" minLength={8} required autoComplete="new-password" />
+            </div>
+            {error ? <p className="form-note">{error}</p> : null}
+            <Button className="mt-5" disabled={busy}>
+              {busy ? "Saving…" : "Save password"}
+              <ArrowRight />
+            </Button>
+          </form>
+        )}
+      </main>
+    </PublicShell>
+  );
+}
 export function InfoPage({ page }: { page: string }) {
   const content: Record<string, { title: string; intro: string }> = {
     "how-it-works": {
@@ -449,7 +525,7 @@ export function InfoPage({ page }: { page: string }) {
       <main className="container public-content">
         <Crumb label={info?.title ?? page} />
         <div className="page-intro">
-          <span className="eyebrow text-primary">SA RESELLER</span>
+          <span className="eyebrow text-primary">RA RESELLER</span>
           <h1>{info?.title}</h1>
           <p>{info?.intro}</p>
         </div>

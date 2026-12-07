@@ -1329,6 +1329,19 @@ input[type="radio"] {
   color: var(--muted-foreground);
   font-size: 9px;
 }
+.staff-password {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.staff-password input {
+  width: 140px;
+  height: 34px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--background);
+}
 .data-table .product-cell {
   display: flex;
   align-items: center;

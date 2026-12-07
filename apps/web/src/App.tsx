@@ -1,14 +1,26 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useEffect, useRef } from 'react';
-import { Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom';
+import { Navigate, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useSession } from './lib/session';
 import { useAccount } from './shop/account';
 import { PublicCatalogue } from './shop/catalogue';
 import { Home } from './shop/home';
 import { Portal } from './shop/portal';
 import { PreviewProvider } from './shop/preview-state';
-import { AccountPage, InfoPage, ProductDetail } from './shop/public-pages';
+import { AccountPage, InfoPage, ProductDetail, SetPasswordPage } from './shop/public-pages';
 import type { Role } from './shop/platform';
+
+function AuthLinkGate() {
+  const location = useLocation();
+  const navigate = useNavigate();
+  useEffect(() => {
+    const pending = sessionStorage.getItem('ra-auth-type');
+    if ((pending === 'invite' || pending === 'recovery') && location.pathname !== '/set-password') {
+      navigate('/set-password', { replace: true });
+    }
+  }, [location.pathname, navigate]);
+  return null;
+}
 
 function AccountCache() {
   const { ready, session } = useSession();
@@ -57,6 +69,7 @@ export function App() {
   return (
     <>
       <AccountCache />
+      <AuthLinkGate />
       <Routes>
         <Route index element={<Home />} />
         <Route path="products" element={<PublicCatalogue />} />
@@ -71,6 +84,7 @@ export function App() {
         <Route path="register" element={<AccountPage type="register" />} />
         <Route path="login" element={<AccountPage type="login" />} />
         <Route path="forgot-password" element={<AccountPage type="forgot-password" />} />
+        <Route path="set-password" element={<SetPasswordPage />} />
         <Route path="sign-in" element={<Navigate to="/login" replace />} />
         <Route path="catalog" element={<Navigate to="/products" replace />} />
         <Route path="catalog/:slug" element={<Navigate to="/products" replace />} />

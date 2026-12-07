@@ -7,6 +7,11 @@ import { App } from './App';
 import { SessionProvider } from './lib/session';
 import './design.css';
 
+const authType = new URLSearchParams(window.location.hash.replace(/^#/, "")).get("type");
+if (authType === "invite" || authType === "recovery") {
+  sessionStorage.setItem("ra-auth-type", authType);
+}
+
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {

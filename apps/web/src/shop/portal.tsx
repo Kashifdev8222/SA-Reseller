@@ -1601,12 +1601,13 @@ function StaffDesk() {
                 <th>Role</th>
                 <th>Warehouse</th>
                 <th>Status</th>
+                <th>Password</th>
               </tr>
             </thead>
             <tbody>
               {(staff.data ?? []).length === 0 ? (
                 <tr>
-                  <td colSpan={4}>{staff.isLoading ? "Loading…" : "No staff accounts yet."}</td>
+                  <td colSpan={5}>{staff.isLoading ? "Loading…" : "No staff accounts yet."}</td>
                 </tr>
               ) : (
                 staff.data?.map((person) => (
@@ -1619,6 +1620,35 @@ function StaffDesk() {
                     <td>{person.warehouses.map((warehouse) => warehouse.name).join(", ") || "—"}</td>
                     <td>
                       <Status status={titleStatus(person.status)} />
+                    </td>
+                    <td>
+                      <form
+                        className="staff-password"
+                        onSubmit={(event) => {
+                          event.preventDefault();
+                          const formEl = event.currentTarget;
+                          const password = String(new FormData(formEl).get("password") ?? "");
+                          setBusy(true);
+                          setError("");
+                          void apiFetch(`/admin/staff/${person.id}/password`, {
+                            method: "PATCH",
+                            body: JSON.stringify({ password }),
+                          })
+                            .then(() => {
+                              toast.success("Password saved. They can sign in with it.");
+                              formEl.reset();
+                            })
+                            .catch((reason: unknown) =>
+                              setError(reason instanceof Error ? reason.message : "That did not work."),
+                            )
+                            .finally(() => setBusy(false));
+                        }}
+                      >
+                        <input name="password" type="password" minLength={8} required placeholder="New password" autoComplete="new-password" />
+                        <Button type="submit" size="sm" variant="outline" disabled={busy}>
+                          Save
+                        </Button>
+                      </form>
                     </td>
                   </tr>
                 ))
@@ -1641,11 +1671,12 @@ function StaffDesk() {
               setBusy(true);
               setError("");
               const run = async () => {
-                const created = await apiFetch<{ data: { id: string } }>("/admin/staff", {
+                const created = await apiFetch<{ data: { id: string; updatedExisting?: boolean } }>("/admin/staff", {
                   method: "POST",
                   body: JSON.stringify({
                     fullName: String(form.get("fullName") ?? ""),
                     email: String(form.get("email") ?? ""),
+                    password: String(form.get("password") ?? ""),
                     role: String(form.get("role") ?? "warehouse_staff"),
                   }),
                 });
@@ -1655,7 +1686,11 @@ function StaffDesk() {
                     body: JSON.stringify({ warehouseId }),
                   });
                 }
-                toast.success("Invitation sent. They can set a password from the email.");
+                toast.success(
+                  created.data.updatedExisting
+                    ? "Password saved. They can sign in with it."
+                    : "Account created. They can sign in with this password.",
+                );
                 void queryClient.invalidateQueries({ queryKey: ["records", "/admin/staff"] });
                 formEl.reset();
               };
@@ -1672,6 +1707,10 @@ function StaffDesk() {
               <div className="field">
                 <label>Email</label>
                 <input name="email" type="email" required />
+              </div>
+              <div className="field">
+                <label>Password</label>
+                <input name="password" type="password" minLength={8} required autoComplete="new-password" />
               </div>
               <div className="field">
                 <label>Role</label>
@@ -1692,9 +1731,10 @@ function StaffDesk() {
                 </select>
               </div>
             </div>
+            <p className="form-note">They sign in with this email and password. No invitation email is sent.</p>
             {error ? <p className="form-note">{error}</p> : null}
             <Button className="mt-5" disabled={busy}>
-              {busy ? "Sending…" : "Send invitation"}
+              {busy ? "Saving…" : "Create account"}
             </Button>
           </form>
         </div>
@@ -2303,11 +2343,11 @@ function WarehouseDesk() {
             <div className="form-grid">
               <div className="field">
                 <label>Name</label>
-                <input name="name" required />
+                <input name="name" required placeholder="RA Warehouse" />
               </div>
               <div className="field">
                 <label>Code</label>
-                <input name="code" required />
+                <input name="code" required placeholder="RA" />
               </div>
               <div className="field">
                 <label>Address</label>

@@ -5,6 +5,7 @@ import {
   resellerProfileSchema,
   rolePatchSchema,
   staffInviteSchema,
+  staffPasswordSchema,
   statusPatchSchema,
 } from '@sa/contracts';
 import { Router } from 'express';
@@ -221,15 +222,41 @@ export function identityRouter(env: ApiEnv, resolveActor?: AuthResolver) {
     asyncRoute(async (req, res) => {
       const body = staffInviteSchema.parse(req.body);
       const supabase = getServiceClient(env);
-      const { data, error } = await supabase.auth.admin.inviteUserByEmail(body.email, {
-        data: { account_type: 'staff', full_name: body.fullName },
+      const created = await supabase.auth.admin.createUser({
+        email: body.email,
+        password: body.password,
+        email_confirm: true,
+        user_metadata: { account_type: 'staff', full_name: body.fullName },
       });
-      if (error || !data.user) {
-        throw new AppError(409, 'CONFLICT', error?.message ?? 'The invitation could not be sent');
+      let userId = created.data.user?.id ?? null;
+      let updatedExisting = false;
+      if (created.error || !userId) {
+        const duplicate = /already|registered|exists/i.test(created.error?.message ?? '');
+        if (!duplicate) {
+          throw new AppError(409, 'CONFLICT', created.error?.message ?? 'The account could not be created');
+        }
+        userId = await passwordForExistingStaff(env, body.email, body.password, body.fullName);
+        updatedExisting = true;
       }
-      await ensureProfile(env, data.user.id, body.email, body.fullName);
-      await replaceRoles(env, data.user.id, [body.role]);
-      res.status(201).json({ data: { id: data.user.id, email: body.email, role: body.role } });
+      await ensureProfile(env, userId, body.email, body.fullName);
+      await replaceRoles(env, userId, [body.role]);
+      res.status(201).json({ data: { id: userId, email: body.email, role: body.role, updatedExisting } });
+    }),
+  );
+
+  router.patch(
+    '/admin/staff/:id/password',
+    auth,
+    requirePermission('identity.staff.manage'),
+    asyncRoute(async (req, res) => {
+      const body = staffPasswordSchema.parse(req.body);
+      const supabase = getServiceClient(env);
+      const { error } = await supabase.auth.admin.updateUserById(req.params.id, {
+        password: body.password,
+        email_confirm: true,
+      });
+      if (error) throw new AppError(409, 'CONFLICT', 'The password could not be saved');
+      res.json({ data: { id: req.params.id } });
     }),
   );
 
@@ -404,6 +431,27 @@ async function clearDefaultAddress(env: ApiEnv, resellerProfileId: string) {
     .eq('reseller_profile_id', resellerProfileId)
     .eq('is_default', true);
   if (error) throw new AppError(409, 'CONFLICT', 'The default address could not be changed');
+}
+
+async function passwordForExistingStaff(env: ApiEnv, email: string, password: string, fullName: string) {
+  const supabase = getServiceClient(env);
+  const profile = await supabase.from('profiles').select('id').ilike('email', email).maybeSingle();
+  if (profile.error || !profile.data) {
+    throw new AppError(409, 'CONFLICT', 'That email already has an account');
+  }
+  const reseller = await supabase
+    .from('reseller_profiles')
+    .select('id')
+    .eq('profile_id', profile.data.id)
+    .maybeSingle();
+  if (reseller.data) throw new AppError(409, 'CONFLICT', 'That email already belongs to a reseller');
+  const updated = await supabase.auth.admin.updateUserById(profile.data.id, {
+    password,
+    email_confirm: true,
+    user_metadata: { account_type: 'staff', full_name: fullName },
+  });
+  if (updated.error) throw new AppError(409, 'CONFLICT', 'The password could not be saved');
+  return profile.data.id as string;
 }
 
 async function ensureProfile(env: ApiEnv, profileId: string, email: string, fullName: string) {

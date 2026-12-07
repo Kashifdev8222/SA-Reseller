@@ -76,11 +76,12 @@ Own-record checks are additional to the permission. A reseller with `fulfillment
 
 Reseller registration completes through Supabase Auth. `PUT /me/reseller-profile` is safe to call immediately after first login and creates the profile if the trigger has only created `profiles`.
 
-Staff invitation:
+Staff accounts are created by an administrator with a password. No invitation email is sent. `POST /admin/staff` accepts `email`, `fullName`, `password` (at least 8 characters) and `role`. `PATCH /admin/staff/:id/password` sets a new password for someone already on the team.
 
 | Method | Path | Permission |
 | --- | --- | --- |
 | POST | `/admin/staff` | `identity.staff.manage` |
+| PATCH | `/admin/staff/:id/password` | `identity.staff.manage` |
 | PATCH | `/admin/users/:id/roles` | `identity.staff.manage` |
 | PATCH | `/admin/users/:id/status` | `identity.staff.manage` |
 | GET | `/admin/resellers` | `identity.reseller.review` |

@@ -92,7 +92,12 @@ export const addressSchema = z.object({
 export const staffInviteSchema = z.object({
   email: z.string().trim().email(),
   fullName: z.string().trim().min(1),
+  password: z.string().min(8, 'Use at least 8 characters'),
   role: z.enum(['super_admin', 'warehouse_staff']),
+});
+
+export const staffPasswordSchema = z.object({
+  password: z.string().min(8, 'Use at least 8 characters'),
 });
 
 export const rolePatchSchema = z.object({
