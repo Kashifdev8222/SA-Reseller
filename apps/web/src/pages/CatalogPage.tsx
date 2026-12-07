@@ -134,10 +134,9 @@ export function CatalogPage() {
         </form>
       </aside>
       <div>
-        <p className="text-xs font-semibold tracking-[0.16em] text-pine uppercase">Catalog</p>
-        <div className="mt-2 flex flex-wrap items-end justify-between gap-3">
+        <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h1 className="text-4xl">{title}</h1>
+            <h1 className="text-2xl font-semibold">{title}</h1>
             <p className="mt-2 max-w-xl text-sm leading-relaxed text-ink/60">
               {products.isSuccess ? `${total} ${total === 1 ? 'product' : 'products'}. ` : ''}
               Guests see a suggested retail price. An approved vendor sees the wholesale price and can reserve or buy.
@@ -155,7 +154,7 @@ export function CatalogPage() {
         </div>
         {products.isError ? <p className="mt-8 text-clay">The catalog could not be loaded.</p> : null}
         {products.data && products.data.data.length === 0 ? <p className="mt-8 text-ink/70">No products match these filters.</p> : null}
-        <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3">
+        <div className="mt-6 grid grid-cols-2 gap-x-3 gap-y-8 sm:grid-cols-3 lg:grid-cols-4">
           {products.isLoading && !products.data
             ? Array.from({ length: 8 }, (_, index) => <ProductSkeleton key={index} />)
             : (products.data?.data ?? []).map((product) => <ProductCard key={product.id} product={product} />)}

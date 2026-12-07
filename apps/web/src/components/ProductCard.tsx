@@ -40,16 +40,19 @@ export function ProductCard({ product }: { product: ShopCard }) {
   return (
     <Link
       to={`/catalog/product/${product.slug}`}
-      className="block min-w-0 overflow-hidden rounded-2xl bg-white"
+      className="block min-w-0"
     >
-      <div className="bg-[#f3f3f3]">
-        <ProductPhoto name={product.name} imagePath={product.imagePath} />
+      <div className="flex aspect-[4/5] items-center justify-center overflow-hidden rounded-xl bg-[#f6f6f6]">
+        {product.imagePath ? (
+          <img src={product.imagePath} alt={product.name} className="h-full w-full object-contain" />
+        ) : (
+          <ProductPhoto name={product.name} imagePath={product.imagePath} />
+        )}
       </div>
-      <div className="px-3 pt-3 pb-4">
-        <p className="text-base font-semibold">{price}</p>
-        <h3 className="mt-1 line-clamp-2 text-sm leading-5">{product.name}</h3>
-        <p className="mt-1 text-xs text-ink/45">{product.brandName ?? 'RA Reseller'}</p>
-        <p className={`mt-1 text-xs ${product.inStock ? 'text-ok' : 'text-ink/40'}`}>{product.inStock ? (trade ? 'Wholesale · in stock' : 'Suggested retail · in stock') : 'Out of stock'}</p>
+      <div className="pt-2">
+        <p className="text-sm font-semibold text-pine">{price}</p>
+        <h3 className="mt-0.5 line-clamp-2 text-sm leading-5">{product.name}</h3>
+        <p className="mt-0.5 text-xs text-ink/50">{[product.brandName, product.inStock ? (trade ? 'Wholesale' : 'Suggested retail') : 'Out of stock'].filter(Boolean).join(' · ')}</p>
       </div>
     </Link>
   );
