@@ -217,10 +217,11 @@ textarea:focus {
 }
 .hero-photo {
   position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
-  object-fit: contain;
-  object-position: center top;
+  object-fit: cover;
+  object-position: 68% center;
 }
 .hero-shade {
   position: absolute;
@@ -1969,7 +1970,7 @@ input[type="radio"] {
     min-height: 480px;
   }
   .hero-photo {
-    object-position: center top;
+    object-position: center center;
   }
   .hero-shade {
     background: color-mix(in oklch, var(--hero-shade) 78%, transparent);

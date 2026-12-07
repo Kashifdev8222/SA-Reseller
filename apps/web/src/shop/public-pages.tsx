@@ -1,3 +1,4 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link, useNavigate } from "./router";
 import {
@@ -11,7 +12,8 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "./button";
-import { money, prototypeResult } from "./platform";
+import { ApiError, apiFetch } from "../lib/api";
+import { money } from "./platform";
 import { fetchMe, homeFor } from "./account";
 import { useLiveCatalog } from "./live";
 import { getBrowserSupabase } from "../lib/supabase";
@@ -57,6 +59,7 @@ export function ProductDetail({ id, approved = false }: { id: string; approved?:
   const [variant, setVariant] = useState("Standard");
   const [qty, setQty] = useState(1);
   const [action, setAction] = useState("");
+  const [busy, setBusy] = useState(false);
   if (!product && !settled)
     return (
       <PublicShell>
@@ -96,7 +99,7 @@ export function ProductDetail({ id, approved = false }: { id: string; approved?:
             <Status status="In stock" />
             <div className="detail-price">
               {approved ? money(product.price) : money(product.retail)}{" "}
-              <small>{approved ? "Wholesale · sample price" : "Suggested retail price"}</small>
+              <small>{approved ? "Wholesale price" : "Suggested retail price"}</small>
             </div>
             <div className="field">
               <label>Variant</label>
@@ -135,7 +138,7 @@ export function ProductDetail({ id, approved = false }: { id: string; approved?:
                 </div>
                 {action && (
                   <div className="info-callout">
-                    <h3>{action} preview</h3>
+                    <h3>{action === "Reservation" ? "Reserve this stock" : "Buy this stock"}</h3>
                     <p>
                       {qty} × {product.name} · {variant}
                       <br />
@@ -144,12 +147,45 @@ export function ProductDetail({ id, approved = false }: { id: string; approved?:
                         : "Reservation eligibility and terms subject to configuration."}
                     </p>
                     <Button
+                      disabled={busy}
                       onClick={() => {
-                        toast.info(prototypeResult(action));
-                        setAction("");
+                        const variantId = product.variantId;
+                        if (!variantId) {
+                          toast.error("This product cannot be ordered yet.");
+                          return;
+                        }
+                        setBusy(true);
+                        const run = async () => {
+                          if (action === "Reservation") {
+                            await apiFetch("/reservations", {
+                              method: "POST",
+                              headers: { "Idempotency-Key": crypto.randomUUID() },
+                              body: JSON.stringify({ variantId, quantity: qty }),
+                            });
+                            toast.success("Reserved for 72 hours. Nothing has been paid.");
+                            setAction("");
+                            return;
+                          }
+                          const created = await apiFetch<{ data: { id: string } }>("/purchases", {
+                            method: "POST",
+                            headers: { "Idempotency-Key": crypto.randomUUID() },
+                            body: JSON.stringify({ variantId, quantity: qty }),
+                          });
+                          const checkout = await apiFetch<{ data: { url: string } }>("/payments/checkout", {
+                            method: "POST",
+                            headers: { "Idempotency-Key": crypto.randomUUID() },
+                            body: JSON.stringify({ purchaseId: created.data.id }),
+                          });
+                          window.location.assign(checkout.data.url);
+                        };
+                        run()
+                          .catch((reason: unknown) => {
+                            toast.error(reason instanceof Error || reason instanceof ApiError ? reason.message : "That did not work.");
+                          })
+                          .finally(() => setBusy(false));
                       }}
                     >
-                      Confirm preview request
+                      {busy ? "Working…" : action === "Reservation" ? "Confirm reservation" : "Pay the wholesale price"}
                     </Button>
                   </div>
                 )}
@@ -197,6 +233,7 @@ export function AccountPage({ type }: { type: "register" | "login" | "forgot-pas
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const register = type === "register";
   const forgot = type === "forgot-password";
   return (
@@ -270,9 +307,12 @@ export function AccountPage({ type }: { type: "register" | "login" | "forgot-pas
                   navigate({ to: "/reseller" });
                   return;
                 }
-                const { error: signInError } = await supabase.auth.signInWithPassword({ email, password });
+                const { data: signedIn, error: signInError } = await supabase.auth.signInWithPassword({ email, password });
                 if (signInError) throw signInError;
-                const next = homeFor(await fetchMe());
+                const me = await fetchMe();
+                const userId = signedIn.session?.user.id;
+                if (userId) queryClient.setQueryData(["me", userId], { data: me });
+                const next = homeFor(me);
                 if (next === "/admin" || next === "/reseller" || next === "/warehouse") navigate({ to: next });
               };
               run()
@@ -342,7 +382,17 @@ export function AccountPage({ type }: { type: "register" | "login" | "forgot-pas
             )}
             {error ? <p className="form-note">{error}</p> : null}
             <Button className="w-full" type="submit" disabled={busy}>
-              {register ? "Request reseller access" : forgot ? "Send reset link" : "Log in"}
+              {busy
+                ? register
+                  ? "Sending…"
+                  : forgot
+                    ? "Sending…"
+                    : "Signing in…"
+                : register
+                  ? "Request reseller access"
+                  : forgot
+                    ? "Send reset link"
+                    : "Log in"}
               <ArrowRight />
             </Button>
           </form>

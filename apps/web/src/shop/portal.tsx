@@ -1,3 +1,4 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "./router";
 import {
@@ -52,8 +53,21 @@ import {
 import { SearchField } from "./public-shell";
 import { Catalogue } from "./catalogue";
 import { FulfilmentWizard } from "./fulfilment";
-import { usePreviewState } from "./preview-state";
+import { apiFetch } from "../lib/api";
 import { allowsPortal, homeFor } from "./account";
+import {
+  titleStatus,
+  ukDate,
+  useRecords,
+  type AdminReport,
+  type AllocationRow,
+  type BalanceRow,
+  type FulfillmentRow,
+  type PurchaseRow,
+  type ResellerReport,
+  type ResellerRow,
+  type ReservationRow,
+} from "./records";
 import { useLiveCatalog } from "./live";
 import { useAccount } from "./account";
 import { getBrowserSupabase } from "../lib/supabase";
@@ -172,17 +186,6 @@ export function Portal({ role, section = "" }: { role: Role; section?: string })
             placeholder="Search products, orders and more…"
           />
           <div className="top-actions">
-            <span className="preview-pill">Demo workspace</span>
-            <select
-              aria-label="Switch portal"
-              className="role-select"
-              value={role}
-              onChange={(e) => navigate({ to: `/${e.target.value}` })}
-            >
-              <option value="reseller">Reseller portal</option>
-              <option value="admin">Admin portal</option>
-              <option value="warehouse">Warehouse portal</option>
-            </select>
             <Button
               variant="ghost"
               size="icon"
@@ -192,7 +195,7 @@ export function Portal({ role, section = "" }: { role: Role; section?: string })
               <Bell size={18} />
             </Button>
             <span className="avatar">
-              {role === "reseller" ? "JB" : role === "admin" ? "SA" : "AM"}
+              {(account.fullName || account.email).slice(0, 2).toUpperCase()}
             </span>
           </div>
         </header>
@@ -208,7 +211,7 @@ export function Portal({ role, section = "" }: { role: Role; section?: string })
                 {section
                   ? title
                   : role === "reseller"
-                    ? "Good morning, James 👋"
+                    ? `Hello, ${(account.fullName || "there").split(" ")[0]}`
                     : role === "admin"
                       ? "Your business at a glance."
                       : "Let’s get orders moving."}
@@ -298,32 +301,55 @@ function downloadReport() {
   toast.success("Sample report downloaded.");
 }
 function Overview({ role }: { role: Role }) {
+  const purchases = useRecords<PurchaseRow[]>("/purchases", role !== "warehouse");
+  const reservations = useRecords<ReservationRow[]>("/reservations", role !== "warehouse");
+  const fulfilments = useRecords<FulfillmentRow[]>("/fulfillment-requests");
+  const adminReport = useRecords<AdminReport>("/admin/reports/overview", role === "admin");
+  const resellerReport = useRecords<ResellerReport>("/reports/overview", role === "reseller");
+  const warehouseReport = useRecords<{ fulfillmentByStatus: Record<string, number> }>(
+    "/warehouse/reports/overview",
+    role === "warehouse",
+  );
+  const resellers = useRecords<ResellerRow[]>("/admin/resellers?limit=100", role === "admin");
+  const catalog = useRecords<{ id: string }[]>("/catalog/products?limit=100&sort=newest", role === "admin");
+  const purchaseRows = purchases.data ?? [];
+  const reservationRows = reservations.data ?? [];
+  const fulfillmentRows = fulfilments.data ?? [];
+  const confirmed = purchaseRows.filter((row) => row.status === "confirmed" || row.status === "allocated");
+  const pendingPay = purchaseRows.filter((row) => row.status === "awaiting_payment");
+  const delivered = fulfillmentRows.filter((row) => row.status === "delivered").length;
+  const warehouseCounts = warehouseReport.data?.fulfillmentByStatus ?? {};
+  const catalogue = useLiveCatalog();
+  const openFulfilments = Object.entries(adminReport.data?.fulfillmentByStatus ?? {})
+    .filter(([status]) => !["delivered", "cancelled", "returned"].includes(status))
+    .reduce((sum, [, count]) => sum + count, 0);
+  const figure = (value: number | undefined) => (value === undefined ? "…" : String(value));
   const metrics =
     role === "reseller"
       ? [
-          ["Total purchases", "£4,286.50", "12 purchases this month"],
-          ["Active reservations", "8", "Across 6 products"],
-          ["Available allocated stock", "124", "Ready for fulfilment"],
-          ["Active fulfilment requests", "16", "4 being packed today"],
-          ["Pending payments", "£186.95", "3 awaiting confirmation"],
-          ["Completed deliveries", "48", "This month"],
+          ["Total purchases", money(confirmed.reduce((sum, row) => sum + row.grossMinor, 0) / 100), `${confirmed.length} confirmed`],
+          ["Active reservations", String(reservationRows.filter((row) => row.status === "active").length), "Held for 72 hours"],
+          ["Available allocated stock", figure(resellerReport.data?.openAllocations), "Ready for fulfilment"],
+          ["Active fulfilment requests", figure(resellerReport.data?.openFulfillments), "Still with the warehouse"],
+          ["Pending payments", money(pendingPay.reduce((sum, row) => sum + row.grossMinor, 0) / 100), `${pendingPay.length} awaiting payment`],
+          ["Completed deliveries", String(delivered), "Marked delivered"],
         ]
       : role === "admin"
         ? [
-            ["Total resellers", "248", "12 pending approvals"],
-            ["Total products", "186", "8 recently added"],
-            ["Warehouse stock", "12,480", "6 low-stock alerts"],
-            ["Active reservations", "64", "18 reseller businesses"],
-            ["Active fulfilments", "86", "24 ready for dispatch"],
-            ["Pending payments", "£2,846.50", "9 awaiting verification"],
+            ["Total resellers", figure(resellers.data?.length), `${resellers.data?.filter((row) => row.status === "pending").length ?? 0} pending approvals`],
+            ["Total products", figure(catalog.data?.length), "In the catalogue"],
+            ["Warehouse stock", figure(adminReport.data?.stockOnHand), "Units on hand"],
+            ["Active reservations", figure(adminReport.data?.openReservations), "Open holds"],
+            ["Active fulfilments", figure(adminReport.isSuccess ? openFulfilments : undefined), "Still open"],
+            ["Pending payments", figure(adminReport.data?.purchasesAwaitingPayment), "Purchases awaiting payment"],
           ]
         : [
-            ["Pending picking tasks", "18", "6 priority orders"],
-            ["Currently picking", "7", "3 team members"],
-            ["Awaiting packing", "12", "Ready at packing station"],
-            ["Ready for dispatch", "24", "Today’s collection"],
-            ["Dispatched today", "36", "Across 2 couriers"],
-            ["Low-stock alerts", "6", "Review replenishment"],
+            ["Pending picking", figure(warehouseReport.isSuccess ? (warehouseCounts.ready_for_picking ?? warehouseCounts.confirmed ?? 0) : undefined), "Waiting to be picked"],
+            ["Currently picking", figure(warehouseReport.isSuccess ? (warehouseCounts.picking ?? 0) : undefined), "In progress"],
+            ["Awaiting packing", figure(warehouseReport.isSuccess ? (warehouseCounts.picked ?? 0) + (warehouseCounts.packing ?? 0) : undefined), "At the packing bench"],
+            ["Ready for dispatch", figure(warehouseReport.isSuccess ? (warehouseCounts.ready_for_dispatch ?? warehouseCounts.packed ?? 0) : undefined), "Ready to leave"],
+            ["Dispatched", figure(warehouseReport.isSuccess ? (warehouseCounts.dispatched ?? 0) + (warehouseCounts.in_transit ?? 0) : undefined), "On the way"],
+            ["Failed deliveries", figure(warehouseReport.isSuccess ? (warehouseCounts.failed_delivery ?? 0) : undefined), "Needs attention"],
           ];
   return (
     <>
@@ -359,7 +385,7 @@ function Overview({ role }: { role: Role }) {
               <p>
                 {role === "reseller"
                   ? "Keep track of your latest customer orders."
-                  : "Sample operational overview · December 2026"}
+                  : "Live orders from the warehouse."}
               </p>
             </div>
             <PageLink to={`/${role}/fulfilment`} variant="ghost">
@@ -368,8 +394,8 @@ function Overview({ role }: { role: Role }) {
           </div>
           {role === "admin" ? (
             <div className="panel-body">
-              <strong className="text-2xl">£18,426.50</strong>
-              <p className="form-note">Illustrative wholesale sales · Last 7 days</p>
+              <strong className="text-2xl">{money((adminReport.data?.recordedRevenueMinor ?? 0) / 100)}</strong>
+              <p className="form-note">Recorded payments</p>
               <div className="chart">
                 {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d, i) => (
                   <div className="chart-col" key={d}>
@@ -380,11 +406,26 @@ function Overview({ role }: { role: Role }) {
               </div>
               <div className="chart-legend">
                 <span>● Wholesale purchases</span>
-                <span>↗ 18.4% vs previous period</span>
+                <span>{adminReport.data?.purchasesConfirmed ?? 0} confirmed purchases</span>
               </div>
             </div>
           ) : (
-            <OrderRows compact role={role} rows={orders.slice(0, 4)} />
+            <OrderRows
+              compact
+              role={role}
+              rows={fulfillmentRows.slice(0, 4).map((row) => ({
+                id: row.resellerOrderReference || row.id.slice(0, 8),
+                reference: row.resellerOrderReference,
+                customer: row.recipientName || "No recipient yet",
+                postcode: [row.city, row.postalCode].filter(Boolean).join(" · "),
+                product: row.items[0]?.productName ?? "Products",
+                qty: row.items.reduce((sum, item) => sum + item.quantity, 0),
+                date: ukDate(row.createdAt),
+                status: titleStatus(row.status),
+                total: (row.deliveryGrossMinor ?? 0) / 100,
+                staff: "Warehouse",
+              }))}
+            />
           )}
         </section>
         <section className="panel">
@@ -461,7 +502,7 @@ function Overview({ role }: { role: Role }) {
             }
           />
           <div className="product-grid">
-            {products.slice(0, 4).map((p) => (
+            {catalogue.products.slice(0, 4).map((p) => (
               <ProductCard product={p} approved key={p.id} />
             ))}
           </div>
@@ -559,11 +600,19 @@ function OrdersTable({
   const [filter, setFilter] = useState("All statuses");
   const [page, setPage] = useState(1);
   const [detail, setDetail] = useState<string | null>(null);
-  const [cancelled, setCancelled] = useState<string[]>([]);
-  const { previewOrders } = usePreviewState();
-  const data = [...previewOrders, ...orders].map((o) =>
-    cancelled.includes(o.id) ? { ...o, status: "Cancelled" } : o,
-  );
+  const fulfilments = useRecords<FulfillmentRow[]>("/fulfillment-requests");
+  const data = (fulfilments.data ?? []).map((row) => ({
+    id: row.id,
+    reference: row.resellerOrderReference,
+    customer: row.recipientName || "No recipient yet",
+    postcode: [row.city, row.postalCode].filter(Boolean).join(" · "),
+    product: row.items[0]?.productName ?? "Products",
+    qty: row.items.reduce((sum, item) => sum + item.quantity, 0),
+    date: ukDate(row.createdAt),
+    status: titleStatus(row.status),
+    total: (row.deliveryGrossMinor ?? 0) / 100,
+    staff: "Warehouse",
+  }));
   const filtered = data.filter(
     (o) =>
       (filter === "All statuses" || o.status === filter) &&
@@ -592,14 +641,7 @@ function OrdersTable({
             }}
           >
             <option>All statuses</option>
-            {[
-              "In Transit",
-              "Packing",
-              "Ready for Picking",
-              "Delivered",
-              "Awaiting Payment",
-              "Cancelled",
-            ].map((s) => (
+            {[...new Set(data.map((row) => row.status))].map((s) => (
               <option key={s}>{s}</option>
             ))}
           </select>
@@ -619,7 +661,7 @@ function OrdersTable({
         )}
         <div className="pagination">
           <span>
-            {filtered.length} sample {section === "tracking" ? "shipments" : "orders"} · Page {page}{" "}
+            {fulfilments.isLoading ? "Loading…" : `${filtered.length} ${section === "tracking" ? "shipments" : "orders"}`} · Page {page}{" "}
             of {Math.max(1, Math.ceil(filtered.length / 5))}
           </span>
           <div>
@@ -672,8 +714,8 @@ function OrdersTable({
                 <strong>See purchase invoice</strong>
               </div>
               <div className="summary-line">
-                <span>Packing & delivery</span>
-                <strong>{money(order.total)} (sample)</strong>
+                <span>Delivery charge</span>
+                <strong>{money(order.total)}</strong>
               </div>
               <div className="summary-line">
                 <span>VAT</span>
@@ -683,18 +725,7 @@ function OrdersTable({
           )}
           <h3 className="mt-6 mb-5">Shipment progress</h3>
           <Timeline status={order.status} />
-          <p className="form-note">Sample courier: Royal Mail · Tracking: SA2048GBDEMO</p>
-          {role === "reseller" && (
-            <Button
-              variant="outline"
-              onClick={() => {
-                setCancelled([...cancelled, order.id]);
-                toast.info(prototypeResult("Cancellation request"));
-              }}
-            >
-              Request cancellation (preview)
-            </Button>
-          )}
+          <p className="form-note">Tracking appears here once the warehouse adds a shipment.</p>
           {role === "warehouse" && (
             <PageLink to="/warehouse/picking">
               Open picking task <ArrowRight />
@@ -734,6 +765,35 @@ function Timeline({ status }: { status: string }) {
 function Inventory({ role, compact = false }: { role: Role; compact?: boolean }) {
   const [query, setQuery] = useState("");
   const [modal, setModal] = useState(false);
+  const balances = useRecords<BalanceRow[]>("/inventory/balances", role !== "reseller");
+  const allocations = useRecords<AllocationRow[]>("/allocations", role === "reseller");
+  const stockRows =
+    role === "reseller"
+      ? (allocations.data ?? []).map((row) => ({
+          id: row.id,
+          name: row.productName,
+          sku: row.sku,
+          a: row.quantityAllocated,
+          b: row.quantityAllocated,
+          c: row.quantityCommitted,
+          d: row.quantityFulfilled,
+          e: row.quantityRemaining,
+          status: titleStatus(row.status),
+        }))
+      : (balances.data ?? []).map((row) => ({
+          id: row.id,
+          name: row.productName,
+          sku: row.sku,
+          a: row.onHand,
+          b: row.available,
+          c: row.reserved,
+          d: row.allocated,
+          e: role === "warehouse" ? row.warehouseName : row.available,
+          status: row.available <= 0 ? "Out of stock" : row.available < 5 ? "Low stock" : "Available",
+        }));
+  const visible = stockRows
+    .filter((row) => `${row.name} ${row.sku}`.toLowerCase().includes(query.toLowerCase()))
+    .slice(0, compact ? 3 : 20);
   return (
     <>
       <div className="panel">
@@ -762,42 +822,34 @@ function Inventory({ role, compact = false }: { role: Role; compact?: boolean })
               </tr>
             </thead>
             <tbody>
-              {products
-                .filter((p) => `${p.name} ${p.sku}`.toLowerCase().includes(query.toLowerCase()))
-                .slice(0, compact ? 3 : 6)
-                .map((p, i) => (
-                  <tr key={p.id}>
+              {visible.length === 0 ? (
+                <tr>
+                  <td colSpan={7}>No stock records yet.</td>
+                </tr>
+              ) : (
+                visible.map((row) => (
+                  <tr key={row.id}>
                     <td>
-                      <div className="product-cell">
-                        <ProductImage product={p} />
-                        <span>
-                          <strong>{p.name}</strong>
-                          <small>{p.sku} · Standard variant</small>
-                        </span>
-                      </div>
+                      <strong>{row.name || "Product"}</strong>
+                      <small>{row.sku}</small>
                     </td>
-                    <td>{role === "reseller" ? 30 : p.stock + 40}</td>
-                    <td>{role === "reseller" ? 30 : p.stock}</td>
-                    <td>{role === "reseller" ? 8 : 20}</td>
-                    <td>{role === "reseller" ? 10 : 20}</td>
+                    <td>{row.a}</td>
+                    <td>{row.b}</td>
+                    <td>{row.c}</td>
+                    <td>{row.d}</td>
+                    <td>{row.e}</td>
                     <td>
-                      {role === "warehouse"
-                        ? `A-${i + 1} · Shelf 03`
-                        : role === "reseller"
-                          ? 12
-                          : p.stock}
-                    </td>
-                    <td>
-                      <Status status={i === 5 ? "Low stock" : "Available"} />
+                      <Status status={row.status} />
                     </td>
                   </tr>
-                ))}
+                ))
+              )}
             </tbody>
           </table>
         </div>
       </div>
       {modal && (
-        <Modal title="Sample stock adjustment" onClose={() => setModal(false)}>
+        <Modal title="Stock adjustment" onClose={() => setModal(false)}>
           <DemoForm
             fields={[
               "Product SKU",
@@ -894,14 +946,36 @@ function DemoForm({
   );
 }
 function Purchases({ reservation = false }: { reservation?: boolean }) {
-  const [detail, setDetail] = useState<number | null>(null);
-  const [cancel, setCancel] = useState<number[]>([]);
+  const queryClient = useQueryClient();
+  const reservations = useRecords<ReservationRow[]>("/reservations", reservation);
+  const purchases = useRecords<PurchaseRow[]>("/purchases", !reservation);
+  const [detail, setDetail] = useState<string | null>(null);
+  const rows = reservation
+    ? (reservations.data ?? []).map((row) => ({
+        id: row.id,
+        product: row.productName,
+        sku: row.sku,
+        quantity: row.quantity,
+        extra: ukDate(row.expiresAt),
+        status: titleStatus(row.status),
+        when: ukDate(row.createdAt),
+      }))
+    : (purchases.data ?? []).map((row) => ({
+        id: row.id,
+        product: row.productName,
+        sku: "",
+        quantity: row.quantity,
+        extra: money(row.grossMinor / 100),
+        status: titleStatus(row.status),
+        when: ukDate(row.createdAt),
+      }));
+  const selected = rows.find((row) => row.id === detail);
   return (
     <>
       <div className="panel">
         <div className="panel-head">
           <h3>{reservation ? "Active stock reservations" : "Purchase history"}</h3>
-          <span className="form-note">Sample records</span>
+          <span className="form-note">{rows.length} records</span>
         </div>
         <div className="table-scroll">
           <table className="data-table">
@@ -916,86 +990,75 @@ function Purchases({ reservation = false }: { reservation?: boolean }) {
               </tr>
             </thead>
             <tbody>
-              {products.slice(0, 4).map((p, i) => (
-                <tr key={p.id}>
-                  <td>
-                    {reservation ? "RES" : "PUR"}-{1084 - i}
-                    <small>03 Dec 2026</small>
-                  </td>
-                  <td>
-                    {p.name}
-                    <small>{p.sku}</small>
-                  </td>
-                  <td>{[12, 8, 20, 10][i]}</td>
-                  <td>{reservation ? "Subject to agreed terms" : money(p.price * 12)}</td>
-                  <td>
-                    <Status
-                      status={
-                        cancel.includes(i)
-                          ? "Cancelled"
-                          : reservation
-                            ? "Active"
-                            : i === 3
-                              ? "Awaiting Payment"
-                              : "Paid"
-                      }
-                    />
-                  </td>
-                  <td>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      aria-label={`View ${reservation ? "reservation" : "purchase"} ${1084 - i}`}
-                      onClick={() => setDetail(i)}
-                    >
-                      <ChevronRight />
-                    </Button>
-                  </td>
+              {rows.length === 0 ? (
+                <tr>
+                  <td colSpan={6}>No {reservation ? "reservations" : "purchases"} yet.</td>
                 </tr>
-              ))}
+              ) : (
+                rows.map((row) => (
+                  <tr key={row.id}>
+                    <td>
+                      {row.id.slice(0, 8)}
+                      <small>{row.when}</small>
+                    </td>
+                    <td>
+                      {row.product || "Product"}
+                      <small>{row.sku}</small>
+                    </td>
+                    <td>{row.quantity}</td>
+                    <td>{row.extra}</td>
+                    <td>
+                      <Status status={row.status} />
+                    </td>
+                    <td>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        aria-label="View record"
+                        onClick={() => setDetail(row.id)}
+                      >
+                        <ChevronRight />
+                      </Button>
+                    </td>
+                  </tr>
+                ))
+              )}
             </tbody>
           </table>
         </div>
       </div>
-      {detail !== null && (
-        <Modal
-          title={`${reservation ? "Reservation" : "Purchase"} ${1084 - detail}`}
-          onClose={() => setDetail(null)}
-        >
-          <h3>{products[detail]?.name}</h3>
-          <p>Standard variant · Sample quantity: 12</p>
+      {selected && (
+        <Modal title={selected.product || "Record"} onClose={() => setDetail(null)}>
+          <h3>{selected.product || "Product"}</h3>
+          <p>
+            Quantity {selected.quantity}
+            <br />
+            {selected.when}
+          </p>
           <div className="summary-line">
             <span>Status</span>
-            <Status status={reservation ? "Active" : "Paid"} />
+            <Status status={selected.status} />
           </div>
           <div className="summary-line">
-            <span>{reservation ? "Reservation terms" : "Stock allocation"}</span>
-            <strong>
-              {reservation ? "Pending business configuration" : "12 units eligible (sample)"}
-            </strong>
+            <span>{reservation ? "Expires" : "Wholesale cost"}</span>
+            <strong>{selected.extra}</strong>
           </div>
-          <p className="form-note">
-            {reservation
-              ? "Expiry, deposits and cancellation eligibility are configured by the production platform."
-              : "Wholesale product charges are separate from fulfilment service charges."}
-          </p>
-          {reservation ? (
+          {reservation && selected.status === "Active" ? (
             <Button
               variant="outline"
               onClick={() => {
-                setCancel([...cancel, detail]);
-                toast.info(prototypeResult("Reservation cancellation request"));
-                setDetail(null);
+                void apiFetch(`/reservations/${selected.id}/cancel`, { method: "POST" })
+                  .then(() => {
+                    toast.success("Reservation cancelled.");
+                    void queryClient.invalidateQueries({ queryKey: ["records", "/reservations"] });
+                    setDetail(null);
+                  })
+                  .catch(() => toast.error("That reservation could not be cancelled."));
               }}
             >
-              Request cancellation (preview)
+              Cancel reservation
             </Button>
-          ) : (
-            <Button variant="outline" onClick={downloadReport}>
-              <ArrowDownToLine />
-              Download sample report
-            </Button>
-          )}
+          ) : null}
         </Modal>
       )}
     </>
@@ -1268,14 +1331,27 @@ function SettingsScreen({ role }: { role: Role }) {
   );
 }
 function Resellers() {
+  const queryClient = useQueryClient();
+  const resellers = useRecords<ResellerRow[]>("/admin/resellers?limit=100");
   const [selected, setSelected] = useState<string | null>(null);
-  const [approved, setApproved] = useState<string[]>([]);
+  const rows = resellers.data ?? [];
+  const current = rows.find((row) => row.id === selected);
+  const pending = rows.filter((row) => row.status === "pending").length;
+  const review = (id: string, action: "approve" | "reject") => {
+    void apiFetch(`/admin/resellers/${id}/${action}`, { method: "POST" })
+      .then(() => {
+        toast.success(action === "approve" ? "Reseller approved." : "Reseller declined.");
+        void queryClient.invalidateQueries({ queryKey: ["records", "/admin/resellers?limit=100"] });
+        setSelected(null);
+      })
+      .catch(() => toast.error("That update could not be saved."));
+  };
   return (
     <>
       <div className="panel">
         <div className="panel-head">
           <h3>Business registration requests</h3>
-          <Status status="12 pending approvals" />
+          <Status status={`${pending} pending approvals`} />
         </div>
         <div className="table-scroll">
           <table className="data-table">
@@ -1289,63 +1365,49 @@ function Resellers() {
               </tr>
             </thead>
             <tbody>
-              {[
-                "Bennett Retail Ltd",
-                "Willow & Home",
-                "Brightside Trading",
-                "North Street Goods",
-              ].map((n, i) => (
-                <tr key={n}>
-                  <td>
-                    <strong>{n}</strong>
-                    <small>United Kingdom</small>
-                  </td>
-                  <td>{["James Bennett", "Emma Wilson", "Oliver Clark", "Amelia Jones"][i]}</td>
-                  <td>03 Dec 2026</td>
-                  <td>
-                    <Status
-                      status={approved.includes(n) || i === 0 ? "Approved" : "Pending approval"}
-                    />
-                  </td>
-                  <td>
-                    <Button variant="outline" size="sm" onClick={() => setSelected(n)}>
-                      Review
-                    </Button>
-                  </td>
+              {rows.length === 0 ? (
+                <tr>
+                  <td colSpan={5}>No reseller accounts yet.</td>
                 </tr>
-              ))}
+              ) : (
+                rows.map((row) => (
+                  <tr key={row.id}>
+                    <td>
+                      <strong>{row.businessName}</strong>
+                      <small>{row.email}</small>
+                    </td>
+                    <td>{row.contactName}</td>
+                    <td>United Kingdom</td>
+                    <td>
+                      <Status status={titleStatus(row.status)} />
+                    </td>
+                    <td>
+                      <Button variant="outline" size="sm" onClick={() => setSelected(row.id)}>
+                        Review
+                      </Button>
+                    </td>
+                  </tr>
+                ))
+              )}
             </tbody>
           </table>
         </div>
       </div>
-      {selected && (
-        <Modal title={selected} onClose={() => setSelected(null)}>
-          <h3>Business registration</h3>
+      {current && (
+        <Modal title={current.businessName} onClose={() => setSelected(null)}>
+          <h3>{current.contactName}</h3>
           <p>
-            UK online retail business · Sample registration
+            {current.email}
             <br />
-            Business documents: preview only
+            Status: {titleStatus(current.status)}
           </p>
-          <DemoForm fields={["Internal review notes"]} action="Save review" />
           <div className="quick-actions">
-            <Button
-              onClick={() => {
-                setApproved([...approved, selected]);
-                toast.info(prototypeResult("Approval"));
-                setSelected(null);
-              }}
-            >
+            <Button onClick={() => review(current.id, "approve")}>
               <Check />
-              Approve in preview
+              Approve
             </Button>
-            <Button
-              variant="outline"
-              onClick={() => {
-                toast.info(prototypeResult("Rejection"));
-                setSelected(null);
-              }}
-            >
-              Decline in preview
+            <Button variant="outline" onClick={() => review(current.id, "reject")}>
+              Decline
             </Button>
           </div>
         </Modal>

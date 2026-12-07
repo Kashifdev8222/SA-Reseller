@@ -9,6 +9,6 @@ export function useAccount() {
     queryKey: ['me', userId],
     queryFn: fetchMe,
     enabled: Boolean(userId),
-    staleTime: 0,
+    staleTime: 30_000,
   });
 }

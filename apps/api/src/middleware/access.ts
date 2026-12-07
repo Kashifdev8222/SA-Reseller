@@ -57,31 +57,32 @@ export function serializeActor(actor: Actor) {
   };
 }
 
+const actorCache = new Map<string, { actor: Actor; expires: number }>();
+
 export async function resolveActorFromSupabase(env: ApiEnv, token: string): Promise<Actor | null> {
+  const cached = actorCache.get(token);
+  if (cached && cached.expires > Date.now()) return cached.actor;
+
   const supabase = getServiceClient(env);
   const { data, error } = await supabase.auth.getUser(token);
   if (error || !data.user) return null;
 
-  const { data: profile, error: profileError } = await supabase
-    .from('profiles')
-    .select('id, email, full_name, phone, status')
-    .eq('id', data.user.id)
-    .maybeSingle();
-
-  if (profileError || !profile) return null;
-
-  const { data: roleRows, error: roleError } = await supabase
-    .from('user_roles')
-    .select('roles(code, role_permissions(permissions(code)))')
-    .eq('profile_id', data.user.id);
-  if (roleError) return null;
-
-  const { data: resellerRow, error: resellerError } = await supabase
-    .from('reseller_profiles')
-    .select('id, status, business_name, contact_name, phone, brand_name, branding_details')
-    .eq('profile_id', data.user.id)
-    .maybeSingle();
-  if (resellerError) return null;
+  const [profileResult, roleResult, resellerResult] = await Promise.all([
+    supabase.from('profiles').select('id, email, full_name, phone, status').eq('id', data.user.id).maybeSingle(),
+    supabase
+      .from('user_roles')
+      .select('roles(code, role_permissions(permissions(code)))')
+      .eq('profile_id', data.user.id),
+    supabase
+      .from('reseller_profiles')
+      .select('id, status, business_name, contact_name, phone, brand_name, branding_details')
+      .eq('profile_id', data.user.id)
+      .maybeSingle(),
+  ]);
+  const profile = profileResult.data;
+  const roleRows = roleResult.data;
+  const resellerRow = resellerResult.data;
+  if (profileResult.error || !profile || roleResult.error || resellerResult.error) return null;
 
   const roles = new Set<string>();
   const permissions = new Set<string>();
@@ -96,7 +97,7 @@ export async function resolveActorFromSupabase(env: ApiEnv, token: string): Prom
     }
   }
 
-  return {
+  const actor: Actor = {
     profileId: profile.id,
     email: profile.email,
     fullName: profile.full_name,
@@ -116,6 +117,8 @@ export async function resolveActorFromSupabase(env: ApiEnv, token: string): Prom
         }
       : null,
   };
+  actorCache.set(token, { actor, expires: Date.now() + 20_000 });
+  return actor;
 }
 
 export function requireAuth(env: ApiEnv, resolveActor?: AuthResolver) {

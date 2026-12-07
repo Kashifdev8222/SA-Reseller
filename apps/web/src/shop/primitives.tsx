@@ -37,10 +37,10 @@ export function ProductImage({
   product,
   className = "",
 }: {
-  product: Product;
+  product: Product & { imageUrl?: string };
   className?: string;
 }) {
-  const src = productImages[product.image] ?? productImages[0];
+  const src = product.imageUrl || productImages[product.image] || productImages[0];
   return <img className={className} src={src} alt={product.name} loading="lazy" />;
 }
 export function ProductCard({
