@@ -254,7 +254,7 @@ textarea:focus {
   display: flex;
   align-items: center;
   flex: 1 1 auto;
-  min-height: 620px;
+  min-height: 0;
   overflow: hidden;
   background: var(--hero-shade);
   color: var(--hero-foreground);
@@ -265,7 +265,7 @@ textarea:focus {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: 72% top;
+  object-position: 70% 28%;
 }
 .hero-shade {
   position: absolute;
@@ -280,7 +280,6 @@ textarea:focus {
 }
 .hero-content {
   position: relative;
-  width: 100%;
   padding-top: 36px;
   padding-bottom: 36px;
 }
@@ -356,6 +355,7 @@ textarea:focus {
   align-items: center;
 }
 .trust-band {
+  flex-shrink: 0;
   border-bottom: 1px solid var(--border);
   background: var(--secondary);
 }
@@ -1791,9 +1791,6 @@ input[type="radio"] {
   text-align: center;
 }
 @media (min-width: 1500px) {
-  .home-hero {
-    min-height: 660px;
-  }
   .hero-content h1 > span {
     font-size: 58px;
   }
@@ -1908,7 +1905,7 @@ input[type="radio"] {
     min-height: 0;
   }
   .home-hero {
-    min-height: 540px;
+    min-height: 480px;
   }
   .hero-content h1 > span {
     font-size: 47px;
@@ -2020,10 +2017,10 @@ input[type="radio"] {
     top: 101px;
   }
   .first-screen {
-    min-height: calc(100svh - 101px);
+    min-height: 0;
   }
   .home-hero {
-    min-height: 480px;
+    min-height: 0;
   }
   .hero-photo {
     object-position: center top;
