@@ -6,7 +6,7 @@ function Mark({ light }: { light: boolean }) {
   return (
     <svg width="44" height="44" viewBox="0 0 48 48" aria-hidden="true">
       <rect width="48" height="48" rx="14" fill={tile} />
-      <path fill="#1d4ed8" d="M24 10.5 37.5 18.2 24 25.9 10.5 18.2 24 10.5Z" />
+      <path fill="#007782" d="M24 10.5 37.5 18.2 24 25.9 10.5 18.2 24 10.5Z" />
       <path fill={side} d="M11.6 20.2 22.4 26.4v12.4L11.6 32.6V20.2Z" />
       <path fill={side} opacity={light ? 0.72 : 0.78} d="M25.6 26.4 36.4 20.2v12.4L25.6 38.8V26.4Z" />
     </svg>
