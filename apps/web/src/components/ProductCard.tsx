@@ -40,24 +40,16 @@ export function ProductCard({ product }: { product: ShopCard }) {
   return (
     <Link
       to={`/catalog/product/${product.slug}`}
-      className="group block min-w-0 overflow-hidden rounded-2xl bg-white shadow-[0_1px_2px_rgba(17,17,17,0.04),0_10px_24px_rgba(17,17,17,0.06)] transition duration-200 hover:-translate-y-0.5 hover:shadow-[0_12px_28px_rgba(17,17,17,0.1)]"
+      className="block min-w-0 overflow-hidden rounded-lg bg-white"
     >
-      <div className="relative bg-[#f3f3f3]">
+      <div className="bg-[#f3f3f3]">
         <ProductPhoto name={product.name} imagePath={product.imagePath} />
-        <span
-          className={`absolute top-2.5 left-2.5 rounded-md bg-white px-2 py-1 text-[11px] font-semibold shadow-sm ${
-            product.inStock ? 'text-ok' : 'text-ink/45'
-          }`}
-        >
-          {product.inStock ? 'In stock' : 'Out of stock'}
-        </span>
       </div>
-      <div className="px-3.5 pt-3 pb-4">
-        <p className="text-[11px] font-semibold tracking-[0.12em] text-ink/40 uppercase">{product.brandName ?? 'RA Reseller'}</p>
-        <h3 className="mt-1 line-clamp-2 min-h-10 text-[15px] leading-5 font-semibold tracking-normal">{product.name}</h3>
-        {product.categoryName ? <p className="mt-1 text-xs text-ink/45">{product.categoryName}</p> : null}
-        <p className="mt-2 text-lg font-extrabold tracking-tight">{price}</p>
-        <p className="text-xs text-ink/45">{trade ? 'Wholesale' : 'Suggested retail'}</p>
+      <div className="px-1 pt-2 pb-3">
+        <p className="text-sm font-medium">{price}</p>
+        <h3 className="mt-1 line-clamp-2 text-sm leading-5 text-ink/80">{product.name}</h3>
+        <p className="mt-1 text-xs text-ink/45">{product.brandName ?? 'RA Reseller'}</p>
+        <p className={`mt-1 text-xs ${product.inStock ? 'text-ok' : 'text-ink/40'}`}>{product.inStock ? (trade ? 'Wholesale · in stock' : 'Suggested retail · in stock') : 'Out of stock'}</p>
       </div>
     </Link>
   );

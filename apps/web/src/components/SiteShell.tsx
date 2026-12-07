@@ -1,10 +1,11 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ChevronDown, Clock, Menu, PoundSterling, Search, Warehouse, X } from 'lucide-react';
+import { ChevronDown, Menu, Search, X } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { Link, Outlet, useNavigate } from 'react-router-dom';
 import { useAccount } from '../lib/account';
 import { apiFetch } from '../lib/api';
 import { defaultCatalogKey, fetchDefaultCatalog } from '../lib/catalog';
+import { categoryCover } from '../lib/categoryCovers';
 import { useSession } from '../lib/session';
 import { getBrowserSupabase } from '../lib/supabase';
 import { Logo } from './Logo';
@@ -20,12 +21,8 @@ const shopLinks = [
 export function SiteShell() {
   const [open, setOpen] = useState(false);
   const [productsOpen, setProductsOpen] = useState(false);
-  const menuRef = useRef<HTMLElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
   const closeTimer = useRef<number | null>(null);
-  const openProducts = () => {
-    if (closeTimer.current) window.clearTimeout(closeTimer.current);
-    setProductsOpen(true);
-  };
   const scheduleClose = () => {
     if (closeTimer.current) window.clearTimeout(closeTimer.current);
     closeTimer.current = window.setTimeout(() => setProductsOpen(false), 160);
@@ -82,23 +79,42 @@ export function SiteShell() {
   }
 
   return (
-    <div className="min-h-screen bg-mist text-ink">
-      <div className="bg-ink text-white">
-        <div className="mx-auto flex max-w-7xl items-center justify-center gap-x-8 px-4 py-2.5 text-[13px] font-medium">
-          <span className="inline-flex items-center gap-1.5">
-            <Warehouse size={14} /> UK warehouse
-          </span>
-          <span className="hidden items-center gap-1.5 sm:inline-flex">
-            <Clock size={14} /> Reserve for 72 hours
-          </span>
-          <span className="hidden items-center gap-1.5 md:inline-flex">
-            <PoundSterling size={14} /> Prices in pounds
-          </span>
-        </div>
-      </div>
-      <header className="sticky top-0 z-30 border-b border-line bg-white/95 backdrop-blur">
-        <div className="mx-auto flex max-w-7xl items-center gap-4 px-4 py-3.5">
+    <div className="min-h-screen bg-[#eef2f2] text-ink">
+      <header className="sticky top-0 z-30 border-b border-line bg-white">
+        <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-2.5">
           <Logo />
+          <div ref={menuRef} className="relative hidden sm:block" onMouseLeave={scheduleClose}>
+            <button
+              type="button"
+              className="inline-flex items-center gap-1 rounded-lg px-3 py-2 text-sm font-medium hover:bg-mist"
+              aria-expanded={productsOpen}
+              onClick={() => setProductsOpen((value) => !value)}
+            >
+              Catalogue
+              <ChevronDown size={14} />
+            </button>
+            {productsOpen ? (
+              <div className="absolute top-full left-0 z-40 mt-2 w-[22rem] rounded-xl border border-line bg-white p-4 shadow-[0_12px_32px_rgba(17,17,17,0.08)]">
+                <div className="flex flex-wrap gap-4">
+                  <Link to="/catalog" className="flex w-[4.5rem] flex-col items-center gap-2 text-center" onClick={() => setProductsOpen(false)}>
+                    <img src="/catalog/cotton-tote.jpg" alt="" className="h-14 w-14 rounded-full object-cover" />
+                    <span className="text-xs leading-4">All</span>
+                  </Link>
+                  {(categories.data?.data ?? []).map((category) => (
+                    <Link
+                      key={category.id}
+                      to={`/catalog/${category.slug}`}
+                      className="flex w-[4.5rem] flex-col items-center gap-2 text-center"
+                      onClick={() => setProductsOpen(false)}
+                    >
+                      <img src={categoryCover(category.slug, coverByCategory.get(category.slug))} alt="" className="h-14 w-14 rounded-full object-cover" />
+                      <span className="text-xs leading-4">{category.name}</span>
+                    </Link>
+                  ))}
+                </div>
+              </div>
+            ) : null}
+          </div>
           <form className="hidden min-w-0 flex-1 md:block" onSubmit={search}>
             <div className="search-bar">
               <Search className="shrink-0 text-ink/40" size={18} />
@@ -119,69 +135,14 @@ export function SiteShell() {
           </div>
           <button
             type="button"
-            className="ml-auto grid h-11 w-11 place-items-center rounded-full border border-line bg-white lg:hidden"
+            className="ml-auto grid h-11 w-11 place-items-center rounded-full border border-line bg-white md:hidden"
             aria-label={open ? 'Close menu' : 'Open menu'}
             onClick={() => setOpen((value) => !value)}
           >
             {open ? <X size={18} /> : <Menu size={18} />}
           </button>
         </div>
-        <nav ref={menuRef} className="relative hidden border-t border-line lg:block" onMouseLeave={scheduleClose}>
-          <div className="mx-auto flex max-w-7xl items-center gap-1 px-4">
-            <NavLink
-              to="/"
-              end
-              className={({ isActive }) =>
-                isActive ? 'border-b-2 border-ink px-3 py-3 text-sm font-semibold' : 'border-b-2 border-transparent px-3 py-3 text-sm font-semibold text-ink/70 hover:text-ink'
-              }
-            >
-              Home
-            </NavLink>
-            <button
-              type="button"
-              className="inline-flex items-center gap-1 border-b-2 border-transparent px-3 py-3 text-sm font-semibold text-ink/70 hover:text-ink"
-              aria-expanded={productsOpen}
-              onMouseEnter={openProducts}
-              onClick={openProducts}
-            >
-              Products
-              <ChevronDown size={14} />
-            </button>
-            {shopLinks.slice(1).map((link) => (
-              <NavLink
-                key={link.to}
-                to={link.to}
-                className={({ isActive }) =>
-                  isActive ? 'border-b-2 border-ink px-3 py-3 text-sm font-semibold' : 'border-b-2 border-transparent px-3 py-3 text-sm font-semibold text-ink/70 hover:text-ink'
-                }
-              >
-                {link.label}
-              </NavLink>
-            ))}
-          </div>
-          {productsOpen ? (
-            <div className="absolute right-0 left-0 top-full z-40 border-t border-line bg-white shadow-[0_16px_40px_rgba(17,17,17,0.08)]">
-              <div className="mx-auto grid max-w-7xl grid-cols-2 gap-3 px-4 py-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7">
-                <Link to="/catalog" className="group" onClick={() => setProductsOpen(false)}>
-                  <span className="grid aspect-square place-items-center overflow-hidden rounded-xl bg-ink text-sm font-semibold text-white">All</span>
-                  <span className="mt-2 block text-sm font-semibold">All products</span>
-                </Link>
-                {(categories.data?.data ?? []).map((category) => {
-                  const cover = coverByCategory.get(category.slug);
-                  return (
-                    <Link key={category.id} to={`/catalog/${category.slug}`} className="group" onClick={() => setProductsOpen(false)}>
-                      <span className="block aspect-square overflow-hidden rounded-xl bg-mist">
-                        {cover ? <img src={cover} alt="" className="h-full w-full object-cover" /> : null}
-                      </span>
-                      <span className="mt-2 block text-sm font-semibold">{category.name}</span>
-                    </Link>
-                  );
-                })}
-              </div>
-            </div>
-          ) : null}
-        </nav>
-        <form className="mx-auto max-w-7xl px-4 pb-3 md:hidden" onSubmit={search}>
+        <form className="mx-auto max-w-6xl px-4 pb-3 md:hidden" onSubmit={search}>
           <div className="search-bar">
             <Search className="shrink-0 text-ink/40" size={18} />
             <label className="sr-only" htmlFor="catalog-search-mobile">
@@ -197,7 +158,7 @@ export function SiteShell() {
           </div>
         </form>
         {open ? (
-          <div className="grid gap-1 border-t border-line bg-white px-4 py-3 lg:hidden">
+          <div className="grid gap-1 border-t border-line bg-white px-4 py-3 md:hidden">
             <Link className="py-2 font-semibold" to="/" onClick={() => setOpen(false)}>
               Home
             </Link>
@@ -205,17 +166,12 @@ export function SiteShell() {
             <Link className="py-2 font-semibold" to="/catalog" onClick={() => setOpen(false)}>
               All products
             </Link>
-            {(categories.data?.data ?? []).map((category) => {
-              const cover = coverByCategory.get(category.slug);
-              return (
-                <Link key={category.id} className="flex items-center gap-3 py-2 text-ink/80" to={`/catalog/${category.slug}`} onClick={() => setOpen(false)}>
-                  <span className="h-10 w-10 shrink-0 overflow-hidden rounded-lg bg-mist">
-                    {cover ? <img src={cover} alt="" className="h-full w-full object-cover" /> : null}
-                  </span>
-                  {category.name}
-                </Link>
-              );
-            })}
+            {(categories.data?.data ?? []).map((category) => (
+              <Link key={category.id} className="flex items-center gap-3 py-2 text-ink/80" to={`/catalog/${category.slug}`} onClick={() => setOpen(false)}>
+                <img src={categoryCover(category.slug, coverByCategory.get(category.slug))} alt="" className="h-10 w-10 shrink-0 rounded-full object-cover" />
+                {category.name}
+              </Link>
+            ))}
             {shopLinks.slice(1).map((link) => (
               <Link key={link.to} className="py-2 font-semibold" to={link.to} onClick={() => setOpen(false)}>
                 {link.label}
@@ -236,11 +192,11 @@ export function SiteShell() {
       <main>
         <Outlet />
       </main>
-      <footer className="bg-ink text-white">
-        <div className="mx-auto grid max-w-7xl gap-8 px-4 py-10 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr]">
+      <footer className="border-t border-line bg-white">
+        <div className="mx-auto grid max-w-6xl gap-8 px-4 py-10 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr]">
           <div>
-            <Logo light />
-            <p className="mt-4 max-w-xs text-sm text-white/60">UK wholesale warehouse. Prices in pounds.</p>
+            <Logo />
+            <p className="mt-4 max-w-xs text-sm text-ink/55">UK wholesale warehouse. Prices in pounds.</p>
           </div>
           <FooterColumn title="Shop">
             <FooterLink to="/">Home</FooterLink>
@@ -256,8 +212,8 @@ export function SiteShell() {
             <FooterLink to="/privacy">Privacy</FooterLink>
           </FooterColumn>
         </div>
-        <div className="border-t border-white/10">
-          <p className="mx-auto max-w-7xl px-4 py-4 text-xs text-white/45">RA Reseller · United Kingdom</p>
+        <div className="border-t border-line">
+          <p className="mx-auto max-w-6xl px-4 py-4 text-xs text-ink/45">RA Reseller · United Kingdom</p>
         </div>
       </footer>
     </div>
@@ -267,15 +223,15 @@ export function SiteShell() {
 function FooterColumn({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div>
-      <p className="text-sm font-semibold tracking-wide">{title}</p>
-      <div className="mt-4 grid gap-2.5 text-sm text-white/65">{children}</div>
+      <p className="text-sm font-semibold">{title}</p>
+      <div className="mt-4 grid gap-2.5 text-sm text-ink/60">{children}</div>
     </div>
   );
 }
 
 function FooterLink({ to, children }: { to: string; children: ReactNode }) {
   return (
-    <Link className="w-fit hover:text-white hover:underline" to={to}>
+    <Link className="w-fit hover:text-ink hover:underline" to={to}>
       {children}
     </Link>
   );
