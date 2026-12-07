@@ -8,6 +8,7 @@ import {
   statusPatchSchema,
 } from '@sa/contracts';
 import { Router } from 'express';
+import { z } from 'zod';
 import type { ApiEnv } from '../../lib/env.js';
 import { getServiceClient } from '../../lib/supabase.js';
 import {
@@ -229,6 +230,65 @@ export function identityRouter(env: ApiEnv, resolveActor?: AuthResolver) {
       await ensureProfile(env, data.user.id, body.email, body.fullName);
       await replaceRoles(env, data.user.id, [body.role]);
       res.status(201).json({ data: { id: data.user.id, email: body.email, role: body.role } });
+    }),
+  );
+
+  router.get(
+    '/admin/staff',
+    auth,
+    requirePermission('identity.staff.manage'),
+    asyncRoute(async (_req, res) => {
+      const supabase = getServiceClient(env);
+      const roles = await supabase.from('roles').select('id, code').in('code', ['super_admin', 'warehouse_staff']);
+      if (roles.error || !roles.data) throw new AppError(409, 'CONFLICT', 'Staff could not be loaded');
+      const roleIds = roles.data.map((role) => role.id);
+      const links = await supabase.from('user_roles').select('profile_id, role_id').in('role_id', roleIds);
+      if (links.error) throw new AppError(409, 'CONFLICT', 'Staff could not be loaded');
+      const profileIds = [...new Set((links.data ?? []).map((row) => row.profile_id as string))];
+      if (profileIds.length === 0) {
+        res.json({ data: [] });
+        return;
+      }
+      const [profiles, assignments] = await Promise.all([
+        supabase.from('profiles').select('id, email, full_name, status').in('id', profileIds),
+        supabase.from('warehouse_assignments').select('profile_id, warehouse_id, warehouses(name)').in('profile_id', profileIds),
+      ]);
+      if (profiles.error || assignments.error) throw new AppError(409, 'CONFLICT', 'Staff could not be loaded');
+      const roleById = new Map(roles.data.map((role) => [role.id, role.code]));
+      res.json({
+        data: (profiles.data ?? []).map((profile) => ({
+          id: profile.id,
+          email: profile.email,
+          fullName: profile.full_name,
+          status: profile.status,
+          roles: (links.data ?? [])
+            .filter((link) => link.profile_id === profile.id)
+            .map((link) => roleById.get(link.role_id as string))
+            .filter((code): code is string => Boolean(code)),
+          warehouses: (assignments.data ?? [])
+            .filter((row) => row.profile_id === profile.id)
+            .map((row) => {
+              const warehouse = Array.isArray(row.warehouses) ? row.warehouses[0] : row.warehouses;
+              return { id: row.warehouse_id as string, name: (warehouse as { name?: string } | null)?.name ?? '' };
+            }),
+        })),
+      });
+    }),
+  );
+
+  router.post(
+    '/admin/staff/:id/warehouses',
+    auth,
+    requirePermission('identity.staff.manage'),
+    asyncRoute(async (req, res) => {
+      const warehouseId = z.string().uuid().parse((req.body as { warehouseId?: string }).warehouseId);
+      const supabase = getServiceClient(env);
+      const { error } = await supabase.from('warehouse_assignments').upsert(
+        { profile_id: req.params.id, warehouse_id: warehouseId },
+        { onConflict: 'profile_id,warehouse_id' },
+      );
+      if (error) throw new AppError(409, 'CONFLICT', 'The warehouse could not be assigned');
+      res.status(201).json({ data: { profileId: req.params.id, warehouseId } });
     }),
   );
 

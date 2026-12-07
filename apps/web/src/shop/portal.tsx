@@ -37,8 +37,6 @@ import {
   products,
   orders,
   money,
-  prototypeResult,
-  vatDefault,
   type Role,
 } from "./platform";
 import {
@@ -186,6 +184,32 @@ export function Portal({ role, section = "" }: { role: Role; section?: string })
             placeholder="Search products, orders and more…"
           />
           <div className="top-actions">
+            {(() => {
+              const portals = [
+                account.permissions.includes("admin.access")
+                  ? { value: "admin", label: "Admin portal" }
+                  : null,
+                account.reseller ? { value: "reseller", label: "Reseller portal" } : null,
+                account.permissions.includes("warehouse.access") || account.permissions.includes("admin.access")
+                  ? { value: "warehouse", label: "Warehouse portal" }
+                  : null,
+              ].filter((item): item is { value: string; label: string } => Boolean(item));
+              if (portals.length < 2) return null;
+              return (
+                <select
+                  aria-label="Switch portal"
+                  className="role-select"
+                  value={role}
+                  onChange={(event) => navigate({ to: `/${event.target.value}` })}
+                >
+                  {portals.map((item) => (
+                    <option key={item.value} value={item.value}>
+                      {item.label}
+                    </option>
+                  ))}
+                </select>
+              );
+            })()}
             <Button
               variant="ghost"
               size="icon"
@@ -241,10 +265,6 @@ export function Portal({ role, section = "" }: { role: Role; section?: string })
               )}
               {role === "admin" && (
                 <>
-                  <Button variant="outline" onClick={() => downloadReport()}>
-                    <ArrowDownToLine />
-                    Export report
-                  </Button>
                   <PageLink to="/admin/add-product">
                     <Plus />
                     Add product
@@ -284,21 +304,20 @@ export function Portal({ role, section = "" }: { role: Role; section?: string })
     </div>
   );
 }
-function downloadReport() {
+function downloadReport(rows: { reference: string; customer: string; status: string; total: number }[]) {
   const blob = new Blob(
     [
-      "RA Reseller — SAMPLE REPORT\nReference,Status,Service charges\n" +
-        orders.map((o) => `${o.id},${o.status},${o.total}`).join("\n"),
+      "Reference,Customer,Status,Delivery GBP\n" +
+        rows.map((row) => `${row.reference},${row.customer},${row.status},${row.total.toFixed(2)}`).join("\n"),
     ],
     { type: "text/csv" },
   );
   const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = "sa-reseller-sample-report.csv";
-  a.click();
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "ra-reseller-fulfilment.csv";
+  link.click();
   URL.revokeObjectURL(url);
-  toast.success("Sample report downloaded.");
 }
 function Overview({ role }: { role: Role }) {
   const purchases = useRecords<PurchaseRow[]>("/purchases", role !== "warehouse");
@@ -645,7 +664,7 @@ function OrdersTable({
               <option key={s}>{s}</option>
             ))}
           </select>
-          <Button variant="outline" size="sm" onClick={downloadReport}>
+          <Button variant="outline" size="sm" onClick={() => downloadReport(filtered)}>
             <ArrowDownToLine />
             Export
           </Button>
@@ -763,6 +782,7 @@ function Timeline({ status }: { status: string }) {
   );
 }
 function Inventory({ role, compact = false }: { role: Role; compact?: boolean }) {
+  const queryClient = useQueryClient();
   const [query, setQuery] = useState("");
   const [modal, setModal] = useState(false);
   const balances = useRecords<BalanceRow[]>("/inventory/balances", role !== "reseller");
@@ -850,18 +870,75 @@ function Inventory({ role, compact = false }: { role: Role; compact?: boolean })
       </div>
       {modal && (
         <Modal title="Stock adjustment" onClose={() => setModal(false)}>
-          <DemoForm
-            fields={[
-              "Product SKU",
-              "Adjustment quantity",
-              "Warehouse location",
-              "Reason for adjustment",
-            ]}
-            action="Save preview adjustment"
+          <StockAdjustment
+            rows={balances.data ?? []}
+            onDone={() => {
+              setModal(false);
+              void queryClient.invalidateQueries({ queryKey: ["records", "/inventory/balances"] });
+            }}
           />
         </Modal>
       )}
     </>
+  );
+}
+function StockAdjustment({ rows, onDone }: { rows: BalanceRow[]; onDone: () => void }) {
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  return (
+    <form
+      onSubmit={(event) => {
+        event.preventDefault();
+        const form = new FormData(event.currentTarget);
+        const selected = rows.find((row) => row.id === String(form.get("balanceId") ?? ""));
+        if (!selected?.variantId) {
+          setError("Choose a stock line.");
+          return;
+        }
+        setBusy(true);
+        setError("");
+        void apiFetch("/inventory/adjustments", {
+          method: "POST",
+          headers: { "Idempotency-Key": crypto.randomUUID() },
+          body: JSON.stringify({
+            warehouseId: selected.warehouseId,
+            variantId: selected.variantId,
+            quantityDelta: Number(form.get("quantityDelta")),
+            reason: String(form.get("reason") ?? ""),
+          }),
+        })
+          .then(() => {
+            toast.success("Stock updated.");
+            onDone();
+          })
+          .catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "That did not work."))
+          .finally(() => setBusy(false));
+      }}
+    >
+      <div className="field">
+        <label>Stock line</label>
+        <select name="balanceId" required defaultValue="">
+          <option value="" disabled>
+            Choose a product
+          </option>
+          {rows.map((row) => (
+            <option key={row.id} value={row.id}>
+              {row.productName} · {row.sku} · {row.warehouseName}
+            </option>
+          ))}
+        </select>
+      </div>
+      <div className="field">
+        <label>Quantity change</label>
+        <input name="quantityDelta" type="number" required aria-label="Quantity change" placeholder="Use a minus for a reduction" />
+      </div>
+      <div className="field">
+        <label>Reason</label>
+        <textarea name="reason" required aria-label="Reason" />
+      </div>
+      {error ? <p className="form-note">{error}</p> : null}
+      <Button disabled={busy}>{busy ? "Saving…" : "Save adjustment"}</Button>
+    </form>
   );
 }
 function Modal({
@@ -891,58 +968,6 @@ function Modal({
         <div className="modal-content">{children}</div>
       </section>
     </div>
-  );
-}
-function DemoForm({
-  fields,
-  action = "Save changes",
-  children,
-}: {
-  fields: string[];
-  action?: string;
-  children?: React.ReactNode;
-}) {
-  return (
-    <form
-      onSubmit={(e) => {
-        e.preventDefault();
-        toast.success(prototypeResult(action));
-      }}
-    >
-      <div className="form-grid">
-        {fields.map((f) => (
-          <div
-            className={`field ${/Address|Description|instructions|Reason|Message/.test(f) ? "form-full" : ""}`}
-            key={f}
-          >
-            <label>{f}</label>
-            {/Description|Message|Reason/.test(f) ? (
-              <textarea aria-label={f} required />
-            ) : (
-              <input
-                aria-label={f}
-                type={
-                  f.toLowerCase().includes("email")
-                    ? "email"
-                    : /quantity|price|rate|Weight/.test(f)
-                      ? "number"
-                      : "text"
-                }
-                required={!/Optional/.test(f)}
-              />
-            )}
-          </div>
-        ))}
-      </div>
-      {children}
-      <p className="form-note">
-        Changes are for this preview only and are not saved to a production account.
-      </p>
-      <Button type="submit">
-        <Check />
-        {action}
-      </Button>
-    </form>
   );
 }
 function Purchases({ reservation = false }: { reservation?: boolean }) {
@@ -1065,266 +1090,227 @@ function Purchases({ reservation = false }: { reservation?: boolean }) {
   );
 }
 function Payments({ role }: { role: Role }) {
-  const [proof, setProof] = useState(false);
-  const [invoice, setInvoice] = useState<number | null>(null);
-  const [verified, setVerified] = useState(false);
+  const payments = useRecords<
+    { id: string; amountMinor: number; status: string; createdAt: string }[]
+  >("/payments");
+  const invoices = useRecords<
+    { id: string; number: string; status: string; grossMinor: number; issuedAt: string }[]
+  >("/invoices");
+  const [openId, setOpenId] = useState<string | null>(null);
+  const detail = useRecords<{
+    number: string;
+    status: string;
+    grossMinor: number;
+    vatMinor: number;
+    issuedAt: string;
+    lines: { description: string; quantity: number; grossMinor: number }[];
+  }>(`/invoices/${openId ?? "00000000-0000-0000-0000-000000000000"}`, Boolean(openId));
+  const pending = (payments.data ?? [])
+    .filter((row) => row.status !== "paid")
+    .reduce((sum, row) => sum + row.amountMinor, 0);
+  const paid = (payments.data ?? [])
+    .filter((row) => row.status === "paid")
+    .reduce((sum, row) => sum + row.amountMinor, 0);
   return (
     <>
       <div className="stats-grid">
         <div className="stat-card">
           <div className="stat-label">
-            Pending product charges
+            Awaiting payment
             <ShoppingCart />
           </div>
-          <strong>£180.00</strong>
-          <small>Sample wholesale purchase</small>
+          <strong>{money(pending / 100)}</strong>
+          <small>{role === "admin" ? "Every account" : "Your account"}</small>
         </div>
         <div className="stat-card">
           <div className="stat-label">
-            Pending fulfilment charges
+            Paid online
             <Truck />
           </div>
-          <strong>£6.95</strong>
-          <small>Packing & delivery · sample</small>
+          <strong>{money(paid / 100)}</strong>
+          <small>Card payments recorded by Stripe</small>
         </div>
         <div className="stat-card">
           <div className="stat-label">
             VAT status
             <ShieldCheck />
           </div>
-          <strong>Unconfirmed</strong>
-          <small>No rate or registration assumed</small>
+          <strong>Not set</strong>
+          <small>No VAT rate is applied</small>
         </div>
       </div>
       <div className="panel">
         <div className="panel-head">
-          <h3>Payments & invoices</h3>
-          <Button onClick={() => setProof(true)}>
-            <Plus />
-            Submit payment proof
-          </Button>
+          <h3>Payments</h3>
+        </div>
+        <div className="table-scroll">
+          <table className="data-table">
+            <thead>
+              <tr>
+                <th>Date</th>
+                <th>Amount</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {(payments.data ?? []).length === 0 ? (
+                <tr>
+                  <td colSpan={3}>{payments.isLoading ? "Loading…" : "No payments yet."}</td>
+                </tr>
+              ) : (
+                payments.data?.map((row) => (
+                  <tr key={row.id}>
+                    <td>{ukDate(row.createdAt)}</td>
+                    <td>{money(row.amountMinor / 100)}</td>
+                    <td>
+                      <Status status={titleStatus(row.status)} />
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div className="panel">
+        <div className="panel-head">
+          <h3>Invoices</h3>
         </div>
         <div className="table-scroll">
           <table className="data-table">
             <thead>
               <tr>
                 <th>Invoice</th>
-                <th>Charge type</th>
                 <th>Amount</th>
                 <th>Status</th>
-                <th>Issued</th>
                 <th />
               </tr>
             </thead>
             <tbody>
-              {[
-                "Wholesale products",
-                "Packing & delivery",
-                "Wholesale products",
-                "Packing & delivery",
-              ].map((s, i) => (
-                <tr key={i}>
-                  <td>
-                    INV-2026-{142 - i}
-                    <small>PUR-{1084 - i}</small>
-                  </td>
-                  <td>{s}</td>
-                  <td>{money(i % 2 ? 6.95 : 180)}</td>
-                  <td>
-                    <Status status={i === 0 ? "Awaiting Payment" : "Paid"} />
-                  </td>
-                  <td>03 Dec 2026</td>
-                  <td>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      aria-label={`View invoice INV-2026-${142 - i}`}
-                      onClick={() => setInvoice(i)}
-                    >
-                      <ArrowDownToLine />
-                    </Button>
-                  </td>
+              {(invoices.data ?? []).length === 0 ? (
+                <tr>
+                  <td colSpan={4}>{invoices.isLoading ? "Loading…" : "No invoices yet."}</td>
                 </tr>
-              ))}
+              ) : (
+                invoices.data?.map((row) => (
+                  <tr key={row.id}>
+                    <td>{row.number}</td>
+                    <td>{money(row.grossMinor / 100)}</td>
+                    <td>
+                      <Status status={titleStatus(row.status)} />
+                    </td>
+                    <td>
+                      <Button variant="ghost" size="sm" onClick={() => setOpenId(row.id)}>
+                        View
+                      </Button>
+                    </td>
+                  </tr>
+                ))
+              )}
             </tbody>
           </table>
         </div>
       </div>
-      {invoice !== null && (
-        <Modal
-          title={`INV-2026-${142 - invoice} · Sample invoice`}
-          onClose={() => setInvoice(null)}
-        >
-          <div className="preview-notice">
-            Illustrative statement only — not a valid tax invoice.
-          </div>
-          <Brand />
-          <p>
-            Billed to Bennett Retail Ltd
-            <br />
-            Issued: 03 Dec 2026 · Reference: PUR-{1084 - invoice}
-          </p>
-          <div className="summary-line">
-            <span>{invoice % 2 ? "Packing service" : "Wholesale product charges"}</span>
-            <strong>{money(invoice % 2 ? 1.5 : 180)}</strong>
-          </div>
-          {invoice % 2 === 1 && (
-            <div className="summary-line">
-              <span>Delivery service</span>
-              <strong>£5.45</strong>
+      {openId && detail.data ? (
+        <Modal title={detail.data.number} onClose={() => setOpenId(null)}>
+          <p>Issued {ukDate(detail.data.issuedAt)}</p>
+          {detail.data.lines.map((line) => (
+            <div className="summary-line" key={line.description}>
+              <span>
+                {line.description} × {line.quantity}
+              </span>
+              <strong>{money(line.grossMinor / 100)}</strong>
             </div>
-          )}
+          ))}
           <div className="summary-line">
             <span>VAT</span>
-            <strong>Unconfirmed</strong>
+            <strong>{detail.data.vatMinor ? money(detail.data.vatMinor / 100) : "Not set"}</strong>
           </div>
           <div className="summary-line total">
-            <span>Illustrative subtotal</span>
-            <strong>{money(invoice % 2 ? 6.95 : 180)}</strong>
+            <span>Total</span>
+            <strong>{money(detail.data.grossMinor / 100)}</strong>
           </div>
-          <p className="form-note">No tax rate, payment or bank account is assumed.</p>
-          <Status
-            status={verified ? "Verified (preview)" : invoice === 0 ? "Awaiting Payment" : "Paid"}
-          />
-          {role === "admin" && (
-            <>
-              <h3 className="mt-6">Payment proof review</h3>
-              <p>
-                Sample bank transfer reference: BENNETT-PUR-1084
-                <br />
-                Supporting proof: not supplied in this sample.
-              </p>
-              <div className="quick-actions">
-                <Button
-                  onClick={() => {
-                    setVerified(true);
-                    toast.info(prototypeResult("Payment verification"));
-                  }}
-                >
-                  Confirm in preview
-                </Button>
-                <Button
-                  variant="outline"
-                  onClick={() => toast.info(prototypeResult("Payment rejection"))}
-                >
-                  Reject in preview
-                </Button>
-              </div>
-            </>
-          )}
+          <Status status={titleStatus(detail.data.status)} />
         </Modal>
-      )}
-      {proof && (
-        <Modal title="Submit payment proof" onClose={() => setProof(false)}>
-          <div className="preview-notice">
-            No payment is taken. Bank details and verification requirements will be configured
-            later.
-          </div>
-          <DemoForm
-            fields={["Invoice reference", "Bank transfer reference", "Amount paid"]}
-            action="Submit preview proof"
-          >
-            <div className="field mt-5">
-              <label>Payment proof</label>
-              <input type="file" aria-label="Payment proof" accept="image/*,.pdf" required />
-            </div>
-          </DemoForm>
-        </Modal>
-      )}
+      ) : null}
     </>
   );
 }
 function SettingsScreen({ role }: { role: Role }) {
-  const [vat, setVat] = useState(vatDefault.status);
+  const { account } = useAccount();
+  const queryClient = useQueryClient();
+  const [error, setError] = useState("");
   return (
     <div className="settings-grid">
       <section className="panel">
         <div className="panel-head">
-          <h3>{role === "admin" ? "VAT configuration" : "Account settings"}</h3>
+          <h3>{role === "admin" ? "VAT" : "Your sign-in"}</h3>
         </div>
         <div className="panel-body">
           {role === "admin" ? (
+            <p>
+              VAT registration is not set. Wholesale and delivery amounts are stored in pence, and no VAT rate is added.
+            </p>
+          ) : (
             <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                toast.success(prototypeResult("VAT configuration"));
+              onSubmit={(event) => {
+                event.preventDefault();
+                const form = new FormData(event.currentTarget);
+                setError("");
+                void apiFetch("/me", {
+                  method: "PATCH",
+                  body: JSON.stringify({
+                    fullName: String(form.get("fullName") ?? ""),
+                    phone: String(form.get("phone") ?? "") || null,
+                  }),
+                })
+                  .then(() => {
+                    toast.success("Profile saved.");
+                    void queryClient.invalidateQueries({ queryKey: ["me"] });
+                  })
+                  .catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "That did not work."));
               }}
             >
               <div className="field">
-                <label>VAT registration status</label>
-                <select value={vat} onChange={(e) => setVat(e.target.value)}>
-                  <option>Unconfirmed</option>
-                  <option>Not registered</option>
-                  <option>Registered</option>
-                </select>
+                <label>Full name</label>
+                <input name="fullName" required defaultValue={account?.fullName ?? ""} />
               </div>
-              {vat === "Registered" && (
-                <>
-                  <div className="field">
-                    <label>VAT number</label>
-                    <input aria-label="VAT number" placeholder="Enter verified VAT number" />
-                  </div>
-                  <div className="field">
-                    <label>VAT rate (%)</label>
-                    <input aria-label="VAT rate" type="number" placeholder="Set approved rate" />
-                  </div>
-                </>
-              )}
               <div className="field">
-                <label>Price entry mode</label>
-                <select>
-                  <option>Unconfirmed</option>
-                  <option>VAT exclusive</option>
-                  <option>VAT inclusive</option>
-                </select>
+                <label>Email</label>
+                <input value={account?.email ?? ""} readOnly aria-label="Email" />
               </div>
-              <p className="form-note">
-                No VAT rate or registration is assumed. This preview is not tax advice.
-              </p>
-              <Button>Save preview configuration</Button>
+              <div className="field">
+                <label>Phone</label>
+                <input name="phone" defaultValue={account?.phone ?? ""} />
+              </div>
+              {error ? <p className="form-note">{error}</p> : null}
+              <Button className="mt-5">Save profile</Button>
             </form>
-          ) : (
-            <DemoForm
-              fields={["Full name", "Email address", "Phone number"]}
-              action="Update profile"
-            />
           )}
         </div>
       </section>
       <section className="panel">
         <div className="panel-head">
-          <h3>{role === "admin" ? "Platform policies" : "Preferences & security"}</h3>
+          <h3>How the platform works</h3>
         </div>
         <div className="panel-body">
-          {(role === "admin"
-            ? [
-                "Reservation duration",
-                "Storage fees",
-                "Cancellation eligibility",
-                "Minimum order",
-                "Payment verification",
-                "Recipient data retention",
-              ]
-            : ["Order status updates", "Product arrival notifications", "Payment reminders"]
-          ).map((l) =>
-            role === "admin" ? (
-              <div className="field" key={l}>
-                <label>{l}</label>
-                <select aria-label={l}>
-                  <option>Awaiting business approval</option>
-                  <option>Configure in production</option>
-                </select>
-              </div>
-            ) : (
-              <label className="check-field" key={l}>
-                <input type="checkbox" defaultChecked />
-                {l}
-              </label>
-            ),
-          )}
-          <Button variant="outline" onClick={() => toast.success(prototypeResult("Preferences"))}>
-            Save preferences
-          </Button>
+          <div className="summary-line">
+            <span>Reservation</span>
+            <strong>72 hours</strong>
+          </div>
+          <div className="summary-line">
+            <span>Checkout hold</span>
+            <strong>30 minutes</strong>
+          </div>
+          <div className="summary-line">
+            <span>Wholesale payment</span>
+            <strong>Paid online before allocation</strong>
+          </div>
+          <div className="summary-line">
+            <span>Packing</span>
+            <strong>No extra charge</strong>
+          </div>
+          <p className="form-note">A fulfilment request can be confirmed only when a delivery price exists for that destination.</p>
         </div>
       </section>
     </div>
@@ -1416,288 +1402,359 @@ function Resellers() {
   );
 }
 function Operations({ section }: { section: string }) {
-  const [picked, setPicked] = useState(false);
-  const [checks, setChecks] = useState<Record<string, boolean>>({});
-  const [completed, setCompleted] = useState(false);
-  const checklist = [
-    "Correct products and quantities",
-    "Products inspected for damage",
-    "Protective packaging added",
-    "Blind packaging confirmed",
-    "Delivery label attached",
-  ];
+  const queryClient = useQueryClient();
+  const requests = useRecords<FulfillmentRow[]>("/fulfillment-requests");
+  const [selectedId, setSelectedId] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const wanted =
+    section === "picking"
+      ? ["ready_for_picking", "picking"]
+      : section === "packing"
+        ? ["picked", "packing"]
+        : ["packed", "ready_for_dispatch"];
+  const queue = (requests.data ?? []).filter((row) => wanted.includes(row.status));
+  const current = queue.find((row) => row.id === selectedId) ?? queue[0];
+  const nextStatus: Record<string, string> = {
+    ready_for_picking: "picking",
+    picking: "picked",
+    picked: "packing",
+    packing: "packed",
+    packed: "ready_for_dispatch",
+    ready_for_dispatch: "dispatched",
+  };
+  const next = current ? nextStatus[current.status] : "";
   return (
     <div className="operational-grid">
       <section className="panel">
         <div className="panel-head">
           <div>
-            <h3>
-              FUL-2046 ·{" "}
-              {section === "picking"
-                ? "Picking task"
-                : section === "packing"
-                  ? "Packing task"
-                  : "Dispatch task"}
-            </h3>
-            <p>SHOP-1840 · Deliver to customer</p>
+            <h3>{section === "picking" ? "Picking" : section === "packing" ? "Packing" : "Dispatch"}</h3>
+            <p>{queue.length} open</p>
           </div>
-          <Status
-            status={
-              completed
-                ? "Completed"
-                : section === "picking"
-                  ? "Ready for Picking"
-                  : section === "packing"
-                    ? "Packing"
-                    : "Ready for Dispatch"
-            }
-          />
+          {current ? <Status status={titleStatus(current.status)} /> : null}
         </div>
         <div className="panel-body">
-          {section === "picking" ? (
-            <>
-              <h3>Pick list</h3>
-              {products.slice(0, 2).map((p, i) => (
-                <div className="workflow-product" key={p.id}>
-                  <ProductImage product={p} />
-                  <div>
-                    <h4>{p.name}</h4>
-                    <small>
-                      {p.sku} · Location A-{i + 1}, Shelf 03
-                    </small>
-                    <p className="form-note">Required quantity: {i + 1}</p>
-                  </div>
-                  <label className="check-field">
-                    <input
-                      type="checkbox"
-                      aria-label={`Picked ${p.name}`}
-                      onChange={(e) => setChecks({ ...checks, [p.id]: e.target.checked })}
-                    />
-                    Picked
-                  </label>
-                </div>
-              ))}
-              <div className={`progress-track`}>
-                <div
-                  className={`progress-fill ${Object.values(checks).filter(Boolean).length === 2 ? "progress-full" : Object.values(checks).some(Boolean) ? "progress-half" : ""}`}
-                />
-              </div>
-              <p className="form-note">
-                {Object.values(checks).filter(Boolean).length} of 2 product lines picked
-              </p>
-              <Button
-                disabled={!products.slice(0, 2).every((p) => checks[p.id])}
-                onClick={() => {
-                  setPicked(true);
-                  setCompleted(true);
-                  toast.success(prototypeResult("Picking completion"));
-                }}
-              >
-                <Check />
-                Complete picking
-              </Button>
-              {picked && (
-                <div className="quick-actions">
-                  <PageLink to="/warehouse/packing" variant="outline">
-                    Continue to packing <ArrowRight />
-                  </PageLink>
-                </div>
-              )}
-            </>
-          ) : section === "packing" ? (
-            <>
-              <div className="preview-notice">
-                <ShieldCheck size={17} />
-                Blind packaging · No supplier branding or wholesale invoice.
-              </div>
-              <div className="checklist">
-                {checklist.map((l) => (
-                  <label key={l}>
-                    <input
-                      type="checkbox"
-                      onChange={(e) => setChecks({ ...checks, [l]: e.target.checked })}
-                    />
-                    {l}
-                  </label>
-                ))}
-              </div>
-              <div className="field mt-5">
-                <label>Packaging type</label>
-                <select>
-                  <option>Recyclable protective box</option>
-                  <option>Padded mailer</option>
-                  <option>Gift packaging</option>
-                </select>
-              </div>
-              <Button
-                disabled={!checklist.every((c) => checks[c])}
-                onClick={() => {
-                  setCompleted(true);
-                  toast.success(prototypeResult("Packing completion"));
-                }}
-              >
-                <PackageCheck />
-                Complete packing
-              </Button>
-            </>
+          {queue.length === 0 ? (
+            <p>{requests.isLoading ? "Loading…" : "Nothing is waiting in this step."}</p>
           ) : (
             <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                setCompleted(true);
-                toast.success(prototypeResult("Dispatch confirmation"));
+              onSubmit={(event) => {
+                event.preventDefault();
+                if (!current || !next) return;
+                const form = new FormData(event.currentTarget);
+                const note = String(form.get("note") ?? "").trim();
+                const tracking = String(form.get("tracking") ?? "").trim();
+                setBusy(true);
+                setError("");
+                const run = async () => {
+                  if (next === "dispatched") {
+                    await apiFetch(`/fulfillment-requests/${current.id}/shipment`, {
+                      method: "POST",
+                      body: JSON.stringify({ trackingNumber: tracking }),
+                    });
+                  }
+                  await apiFetch(`/fulfillment-requests/${current.id}/transition`, {
+                    method: "POST",
+                    headers: { "Idempotency-Key": crypto.randomUUID() },
+                    body: JSON.stringify({ toStatus: next, note }),
+                  });
+                  toast.success("Updated.");
+                  setSelectedId("");
+                  void queryClient.invalidateQueries({ queryKey: ["records", "/fulfillment-requests"] });
+                };
+                void run()
+                  .catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "That did not work."))
+                  .finally(() => setBusy(false));
               }}
             >
               <div className="field">
-                <label>Courier</label>
-                <select>
-                  <option>Royal Mail (sample)</option>
-                  <option>DPD (sample)</option>
-                  <option>Other configured courier</option>
+                <label>Request</label>
+                <select value={current.id} onChange={(event) => setSelectedId(event.target.value)}>
+                  {queue.map((row) => (
+                    <option key={row.id} value={row.id}>
+                      {row.resellerOrderReference} · {row.recipientName || row.city}
+                    </option>
+                  ))}
                 </select>
               </div>
+              {current.items.map((item) => (
+                <div className="summary-line" key={`${item.productName}-${item.quantity}`}>
+                  <span>{item.productName}</span>
+                  <strong>× {item.quantity}</strong>
+                </div>
+              ))}
+              {next === "dispatched" ? (
+                <div className="field">
+                  <label>Tracking number</label>
+                  <input name="tracking" required />
+                </div>
+              ) : null}
               <div className="field">
-                <label>Tracking number</label>
-                <input
-                  required
-                  aria-label="Tracking number"
-                  placeholder="Enter shipment tracking number"
-                />
+                <label>Note</label>
+                <textarea name="note" required defaultValue={titleStatus(next)} />
               </div>
-              <div className="field">
-                <label>Dispatch notes</label>
-                <textarea aria-label="Dispatch notes" />
-              </div>
-              <Button>
-                <Truck />
-                Confirm preview dispatch
-              </Button>
+              {error ? <p className="form-note">{error}</p> : null}
+              <Button disabled={busy}>{busy ? "Saving…" : titleStatus(next)}</Button>
             </form>
           )}
         </div>
       </section>
       <section className="panel">
         <div className="panel-head">
-          <h3>Delivery & task information</h3>
+          <h3>Delivery</h3>
         </div>
         <div className="panel-body">
-          <h3>Noah Williams</h3>
-          <p>
-            12 Harbour Street
-            <br />
-            Bristol
-            <br />
-            BS1 4ST · United Kingdom
-          </p>
-          <div className="summary-line">
-            <span>Destination</span>
-            <strong>Customer</strong>
-          </div>
-          <div className="summary-line">
-            <span>Assigned to</span>
-            <strong>Alex Morgan</strong>
-          </div>
-          <div className="summary-line">
-            <span>Order reference</span>
-            <strong>SHOP-1840</strong>
-          </div>
-          <p className="form-note">
-            Special instructions: leave with reception if recipient is unavailable.
-          </p>
-          <div className="preview-notice">
-            Operational preview only. No real stock movement or shipment is created.
-          </div>
+          {current ? (
+            <>
+              <h3>{current.recipientName || "Recipient"}</h3>
+              <p>
+                {current.city}
+                <br />
+                {current.postalCode}
+              </p>
+              <div className="summary-line">
+                <span>Order reference</span>
+                <strong>{current.resellerOrderReference}</strong>
+              </div>
+              <p className="form-note">Packing has no extra charge. Direct-to-customer parcels use the reseller’s branding.</p>
+            </>
+          ) : (
+            <p>Select a request to see the delivery details.</p>
+          )}
         </div>
       </section>
     </div>
   );
 }
 function ServiceSettings() {
+  const methods = useRecords<{ id: string; name: string; code: string; isActive: boolean }[]>("/admin/shipping-methods");
   return (
     <div className="settings-grid">
-      {["Packing services", "Delivery services", "Courier configuration", "Pricing rules"].map(
-        (t) => (
-          <section className="panel" key={t}>
-            <div className="panel-head">
-              <h3>{t}</h3>
-            </div>
-            <div className="panel-body">
-              <DemoForm
-                fields={
-                  t === "Pricing rules"
-                    ? [
-                        "Rule name",
-                        "Destination",
-                        "Weight threshold",
-                        "Quantity threshold",
-                        "Optional charge",
-                      ]
-                    : t === "Courier configuration"
-                      ? ["Courier name", "Service code", "Tracking URL"]
-                      : ["Service name", "Description", "Optional charge"]
+      <section className="panel">
+        <div className="panel-head">
+          <h3>Packing</h3>
+        </div>
+        <div className="panel-body">
+          <p>Packing is a warehouse step. There is no packing charge.</p>
+        </div>
+      </section>
+      <section className="panel">
+        <div className="panel-head">
+          <h3>Delivery methods</h3>
+        </div>
+        <div className="table-scroll">
+          <table className="data-table">
+            <thead>
+              <tr>
+                <th>Method</th>
+                <th>Code</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {(methods.data ?? []).length === 0 ? (
+                <tr>
+                  <td colSpan={3}>{methods.isLoading ? "Loading…" : "No delivery methods yet."}</td>
+                </tr>
+              ) : (
+                methods.data?.map((method) => (
+                  <tr key={method.id}>
+                    <td>{method.name}</td>
+                    <td>{method.code}</td>
+                    <td>
+                      <Status status={method.isActive ? "Active" : "Inactive"} />
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+        <div className="panel-body">
+          <p className="form-note">A fulfilment request stays blocked until a delivery price matches the destination.</p>
+        </div>
+      </section>
+    </div>
+  );
+}
+function StaffDesk() {
+  const queryClient = useQueryClient();
+  const staff = useRecords<
+    { id: string; email: string; fullName: string; status: string; roles: string[]; warehouses: { id: string; name: string }[] }[]
+  >("/admin/staff");
+  const warehouses = useRecords<{ id: string; name: string; code: string }[]>("/admin/warehouses");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  return (
+    <div className="settings-grid">
+      <section className="panel">
+        <div className="panel-head">
+          <h3>Team</h3>
+          <span className="form-note">{staff.data?.length ?? 0} people</span>
+        </div>
+        <div className="table-scroll">
+          <table className="data-table">
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th>Role</th>
+                <th>Warehouse</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {(staff.data ?? []).length === 0 ? (
+                <tr>
+                  <td colSpan={4}>{staff.isLoading ? "Loading…" : "No staff accounts yet."}</td>
+                </tr>
+              ) : (
+                staff.data?.map((person) => (
+                  <tr key={person.id}>
+                    <td>
+                      <strong>{person.fullName}</strong>
+                      <small>{person.email}</small>
+                    </td>
+                    <td>{person.roles.map((role) => titleStatus(role)).join(", ")}</td>
+                    <td>{person.warehouses.map((warehouse) => warehouse.name).join(", ") || "—"}</td>
+                    <td>
+                      <Status status={titleStatus(person.status)} />
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      </section>
+      <section className="panel">
+        <div className="panel-head">
+          <h3>Add a warehouse or admin user</h3>
+        </div>
+        <div className="panel-body">
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              const formEl = event.currentTarget;
+              const form = new FormData(formEl);
+              const warehouseId = String(form.get("warehouseId") ?? "");
+              setBusy(true);
+              setError("");
+              const run = async () => {
+                const created = await apiFetch<{ data: { id: string } }>("/admin/staff", {
+                  method: "POST",
+                  body: JSON.stringify({
+                    fullName: String(form.get("fullName") ?? ""),
+                    email: String(form.get("email") ?? ""),
+                    role: String(form.get("role") ?? "warehouse_staff"),
+                  }),
+                });
+                if (warehouseId) {
+                  await apiFetch(`/admin/staff/${created.data.id}/warehouses`, {
+                    method: "POST",
+                    body: JSON.stringify({ warehouseId }),
+                  });
                 }
-                action="Save preview service"
-              >
-                <label className="check-field">
-                  <input type="checkbox" />
-                  Available to resellers
-                </label>
-                <div className="field">
-                  <label>Pricing basis</label>
-                  <select>
-                    <option>Not configured</option>
-                    <option>Per shipment</option>
-                    <option>Weight based</option>
-                    <option>Quantity based</option>
-                    <option>Destination based</option>
-                  </select>
-                </div>
-              </DemoForm>
+                toast.success("Invitation sent. They can set a password from the email.");
+                void queryClient.invalidateQueries({ queryKey: ["records", "/admin/staff"] });
+                formEl.reset();
+              };
+              run()
+                .catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "That did not work."))
+                .finally(() => setBusy(false));
+            }}
+          >
+            <div className="form-grid">
+              <div className="field">
+                <label>Full name</label>
+                <input name="fullName" required />
+              </div>
+              <div className="field">
+                <label>Email</label>
+                <input name="email" type="email" required />
+              </div>
+              <div className="field">
+                <label>Role</label>
+                <select name="role" defaultValue="warehouse_staff">
+                  <option value="warehouse_staff">Warehouse staff</option>
+                  <option value="super_admin">Administrator</option>
+                </select>
+              </div>
+              <div className="field">
+                <label>Warehouse</label>
+                <select name="warehouseId" defaultValue="">
+                  <option value="">No warehouse yet</option>
+                  {(warehouses.data ?? []).map((warehouse) => (
+                    <option key={warehouse.id} value={warehouse.id}>
+                      {warehouse.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
             </div>
-          </section>
-        ),
-      )}
+            {error ? <p className="form-note">{error}</p> : null}
+            <Button className="mt-5" disabled={busy}>
+              {busy ? "Sending…" : "Send invitation"}
+            </Button>
+          </form>
+        </div>
+      </section>
     </div>
   );
 }
 function Notifications() {
-  const [read, setRead] = useState(false);
+  const queryClient = useQueryClient();
+  const notices = useRecords<
+    { id: string; title: string; body: string | null; readAt: string | null; createdAt: string }[]
+  >("/notifications");
   return (
     <section className="panel">
       <div className="panel-head">
-        <h3>{read ? "All notifications read" : "Recent notifications"}</h3>
-        <Button variant="outline" size="sm" onClick={() => setRead(true)}>
-          <Check />
-          Mark all read
-        </Button>
+        <h3>Recent notifications</h3>
       </div>
-      {[
-        "Your order FUL-2048 is on its way",
-        "New products have arrived",
-        "Sample payment confirmed",
-        "FUL-2047 is being packed",
-      ].map((t, i) => (
-        <div className="notice-list" key={t}>
-          <Bell size={19} />
-          <div>
-            <h4>{t}</h4>
-            <p>
-              {i === 1
-                ? "Discover the latest additions to the catalogue."
-                : "An update is available in your workspace."}
-            </p>
-            <small>04 Dec 2026 · {read ? "Read" : "New"}</small>
-          </div>
+      {(notices.data ?? []).length === 0 ? (
+        <div className="panel-body">
+          <p>{notices.isLoading ? "Loading…" : "No notifications yet."}</p>
         </div>
-      ))}
+      ) : (
+        notices.data?.map((notice) => (
+          <div className="notice-list" key={notice.id}>
+            <Bell size={19} />
+            <div>
+              <h4>{notice.title}</h4>
+              <p>{notice.body || "An update is available in your workspace."}</p>
+              <small>
+                {ukDate(notice.createdAt)} · {notice.readAt ? "Read" : "New"}
+              </small>
+              {!notice.readAt ? (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => {
+                    void apiFetch(`/notifications/${notice.id}/read`, { method: "POST" }).then(() =>
+                      queryClient.invalidateQueries({ queryKey: ["records", "/notifications"] }),
+                    );
+                  }}
+                >
+                  Mark read
+                </Button>
+              ) : null}
+            </div>
+          </div>
+        ))
+      )}
     </section>
   );
 }
 function ProductManagement() {
+  const queryClient = useQueryClient();
   const [query, setQuery] = useState("");
   const [edit, setEdit] = useState<string | null>(null);
   const [tab, setTab] = useState("Products");
+  const [error, setError] = useState("");
   const { products: liveProducts } = useLiveCatalog();
+  const categories = useRecords<{ id: string; name: string }[]>("/catalog/categories");
+  const brands = useRecords<{ id: string; name: string }[]>("/catalog/brands");
   const product = liveProducts.find((p) => p.id === edit);
   return (
     <>
@@ -1766,61 +1823,637 @@ function ProductManagement() {
           </div>
         ) : (
           <div className="panel-body">
-            {liveProducts.map((p) => (
-              <div className="summary-line" key={p.id}>
-                <strong>{tab === "Categories" ? p.category : p.brand}</strong>
+            {(tab === "Categories" ? categories.data ?? [] : brands.data ?? []).map((row) => (
+              <div className="summary-line" key={row.id}>
+                <strong>{row.name}</strong>
                 <Status status="Active" />
               </div>
             ))}
+            <form
+              className="mt-5"
+              onSubmit={(event) => {
+                event.preventDefault();
+                const form = event.currentTarget;
+                const name = String(new FormData(form).get("name") ?? "");
+                void apiFetch(tab === "Categories" ? "/admin/categories" : "/admin/brands", {
+                  method: "POST",
+                  body: JSON.stringify({ name }),
+                }).then(() => {
+                  toast.success("Saved.");
+                  form.reset();
+                  void queryClient.invalidateQueries({ queryKey: ["records", tab === "Categories" ? "/catalog/categories" : "/catalog/brands"] });
+                });
+              }}
+            >
+              <div className="field">
+                <label>{tab === "Categories" ? "New category" : "New brand"}</label>
+                <input name="name" required />
+              </div>
+              <Button>Add</Button>
+            </form>
           </div>
         )}
       </div>
       {product && (
         <Modal title={`Edit ${product.name}`} onClose={() => setEdit(null)}>
           <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              toast.info(prototypeResult("Product update"));
-              setEdit(null);
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (!product.productId) return;
+              const form = new FormData(event.currentTarget);
+              const pounds = (name: string) => Math.round(Number(form.get(name)) * 100);
+              setError("");
+              void apiFetch(`/admin/products/${product.productId}`, {
+                method: "PATCH",
+                body: JSON.stringify({
+                  name: String(form.get("name") ?? ""),
+                  description: String(form.get("description") ?? ""),
+                  status: String(form.get("status") ?? "active"),
+                  variantId: product.variantId,
+                  wholesalePriceMinor: pounds("wholesale"),
+                  suggestedRetailMinor: pounds("retail"),
+                }),
+              })
+                .then(() => {
+                  toast.success("Product saved.");
+                  void queryClient.invalidateQueries({ queryKey: ["catalog"] });
+                  setEdit(null);
+                })
+                .catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "That did not work."));
             }}
           >
             <div className="form-grid">
-              {[
-                { label: "Product name", value: product.name },
-                { label: "SKU", value: product.sku },
-                { label: "Brand", value: product.brand },
-                { label: "Category", value: product.category },
-                { label: "Wholesale price (£)", value: product.price },
-                { label: "Suggested retail price (£)", value: product.retail },
-              ].map((f) => (
-                <div className="field" key={f.label}>
-                  <label>{f.label}</label>
-                  <input aria-label={f.label} defaultValue={f.value} required />
-                </div>
-              ))}
+              <div className="field">
+                <label>Product name</label>
+                <input name="name" defaultValue={product.name} required />
+              </div>
+              <div className="field">
+                <label>SKU</label>
+                <input value={product.sku} readOnly aria-label="SKU" />
+              </div>
+              <div className="field">
+                <label>Wholesale price (£)</label>
+                <input name="wholesale" type="number" step="0.01" min="0" defaultValue={product.price} required />
+              </div>
+              <div className="field">
+                <label>Suggested retail price (£)</label>
+                <input name="retail" type="number" step="0.01" min="0" defaultValue={product.retail} required />
+              </div>
             </div>
             <div className="field mt-5">
               <label>Description</label>
-              <textarea defaultValue={product.description} />
-            </div>
-            <div className="field">
-              <label>Product gallery</label>
-              <input type="file" accept="image/*" multiple />
+              <textarea name="description" defaultValue={product.description} />
             </div>
             <div className="field">
               <label>Status</label>
-              <select>
-                <option>Active</option>
-                <option>Draft</option>
-                <option>Archived</option>
+              <select name="status" defaultValue="active">
+                <option value="active">Active</option>
+                <option value="draft">Draft</option>
+                <option value="archived">Archived</option>
               </select>
             </div>
-            <Button>Save preview product</Button>
-            <p className="form-note">No real product or inventory record is changed.</p>
+            {error ? <p className="form-note">{error}</p> : null}
+            <Button>Save product</Button>
           </form>
         </Modal>
       )}
     </>
+  );
+}
+function ProductForm() {
+  const queryClient = useQueryClient();
+  const categories = useRecords<{ id: string; name: string }[]>("/catalog/categories");
+  const brands = useRecords<{ id: string; name: string }[]>("/catalog/brands");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  return (
+    <section className="panel">
+      <div className="panel-head">
+        <h3>Add a product</h3>
+      </div>
+      <div className="panel-body">
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            const form = event.currentTarget;
+            const data = new FormData(form);
+            const pounds = (name: string) => Math.round(Number(data.get(name)) * 100);
+            setBusy(true);
+            setError("");
+            void apiFetch("/admin/products", {
+              method: "POST",
+              body: JSON.stringify({
+                name: String(data.get("name") ?? ""),
+                sku: String(data.get("sku") ?? ""),
+                description: String(data.get("description") ?? ""),
+                variantName: String(data.get("variantName") ?? "Default") || "Default",
+                categoryId: String(data.get("categoryId") ?? "") || null,
+                brandId: String(data.get("brandId") ?? "") || null,
+                status: String(data.get("status") ?? "active"),
+                wholesalePriceMinor: pounds("wholesale"),
+                suggestedRetailMinor: pounds("retail"),
+              }),
+            })
+              .then(() => {
+                toast.success("Product added.");
+                form.reset();
+                void queryClient.invalidateQueries({ queryKey: ["catalog"] });
+              })
+              .catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "That did not work."))
+              .finally(() => setBusy(false));
+          }}
+        >
+          <div className="form-grid">
+            <div className="field">
+              <label>Product name</label>
+              <input name="name" required />
+            </div>
+            <div className="field">
+              <label>SKU</label>
+              <input name="sku" required />
+            </div>
+            <div className="field">
+              <label>Category</label>
+              <select name="categoryId" defaultValue="">
+                <option value="">No category</option>
+                {(categories.data ?? []).map((row) => (
+                  <option key={row.id} value={row.id}>
+                    {row.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="field">
+              <label>Brand</label>
+              <select name="brandId" defaultValue="">
+                <option value="">No brand</option>
+                {(brands.data ?? []).map((row) => (
+                  <option key={row.id} value={row.id}>
+                    {row.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="field">
+              <label>Wholesale price (£)</label>
+              <input name="wholesale" type="number" min="0" step="0.01" required />
+            </div>
+            <div className="field">
+              <label>Suggested retail price (£)</label>
+              <input name="retail" type="number" min="0" step="0.01" required />
+            </div>
+            <div className="field">
+              <label>Variant name</label>
+              <input name="variantName" defaultValue="Default" />
+            </div>
+            <div className="field">
+              <label>Status</label>
+              <select name="status" defaultValue="active">
+                <option value="active">Active</option>
+                <option value="draft">Draft</option>
+              </select>
+            </div>
+          </div>
+          <div className="field mt-5">
+            <label>Description</label>
+            <textarea name="description" />
+          </div>
+          {error ? <p className="form-note">{error}</p> : null}
+          <Button disabled={busy}>{busy ? "Saving…" : "Save product"}</Button>
+        </form>
+      </div>
+    </section>
+  );
+}
+function BusinessProfile() {
+  const { account } = useAccount();
+  const queryClient = useQueryClient();
+  const reseller = account?.reseller;
+  const [error, setError] = useState("");
+  return (
+    <section className="panel">
+      <div className="panel-head">
+        <h3>Business profile</h3>
+        {reseller ? <Status status={titleStatus(reseller.status)} /> : null}
+      </div>
+      <div className="panel-body">
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            const data = new FormData(event.currentTarget);
+            setError("");
+            void apiFetch("/me/reseller-profile", {
+              method: "PUT",
+              body: JSON.stringify({
+                businessName: String(data.get("businessName") ?? ""),
+                contactName: String(data.get("contactName") ?? ""),
+                phone: String(data.get("phone") ?? "") || null,
+                brandName: String(data.get("brandName") ?? "") || null,
+                brandingDetails: String(data.get("brandingDetails") ?? "") || null,
+              }),
+            })
+              .then(() => {
+                toast.success("Business profile saved.");
+                void queryClient.invalidateQueries({ queryKey: ["me"] });
+              })
+              .catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "That did not work."));
+          }}
+        >
+          <div className="form-grid">
+            <div className="field">
+              <label>Business name</label>
+              <input name="businessName" required defaultValue={reseller?.businessName ?? ""} />
+            </div>
+            <div className="field">
+              <label>Contact name</label>
+              <input name="contactName" required defaultValue={reseller?.contactName ?? ""} />
+            </div>
+            <div className="field">
+              <label>Phone</label>
+              <input name="phone" defaultValue={reseller?.phone ?? ""} />
+            </div>
+            <div className="field">
+              <label>Brand shown to your customer</label>
+              <input name="brandName" defaultValue={reseller?.brandName ?? ""} />
+            </div>
+          </div>
+          <div className="field mt-5">
+            <label>Packing note for the warehouse</label>
+            <textarea name="brandingDetails" defaultValue={reseller?.brandingDetails ?? ""} />
+          </div>
+          {error ? <p className="form-note">{error}</p> : null}
+          <Button className="mt-5">Save business profile</Button>
+        </form>
+      </div>
+    </section>
+  );
+}
+function AddressBook() {
+  const queryClient = useQueryClient();
+  const addresses = useRecords<
+    { id: string; label: string; recipientName: string; line1: string; city: string; postalCode: string; isDefault: boolean }[]
+  >("/me/addresses");
+  const [error, setError] = useState("");
+  return (
+    <div className="settings-grid">
+      <section className="panel">
+        <div className="panel-head">
+          <h3>Saved addresses</h3>
+        </div>
+        <div className="panel-body">
+          {(addresses.data ?? []).length === 0 ? (
+            <p>{addresses.isError ? "Addresses are available once your reseller account is approved." : addresses.isLoading ? "Loading…" : "No saved addresses yet."}</p>
+          ) : (
+            addresses.data?.map((address) => (
+              <div className="address-card" key={address.id}>
+                {address.isDefault ? <Status status="Default address" /> : null}
+                <h3>{address.label || address.recipientName}</h3>
+                <p>
+                  {address.recipientName}
+                  <br />
+                  {address.line1}
+                  <br />
+                  {address.city} · {address.postalCode}
+                </p>
+              </div>
+            ))
+          )}
+        </div>
+      </section>
+      <section className="panel">
+        <div className="panel-head">
+          <h3>Add an address</h3>
+        </div>
+        <div className="panel-body">
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              const form = event.currentTarget;
+              const data = new FormData(form);
+              setError("");
+              void apiFetch("/me/addresses", {
+                method: "POST",
+                body: JSON.stringify({
+                  label: String(data.get("label") ?? ""),
+                  recipientName: String(data.get("recipientName") ?? ""),
+                  phone: String(data.get("phone") ?? "") || null,
+                  line1: String(data.get("line1") ?? ""),
+                  city: String(data.get("city") ?? ""),
+                  postalCode: String(data.get("postalCode") ?? ""),
+                  countryCode: "GB",
+                  isDefault: data.get("isDefault") === "on",
+                }),
+              })
+                .then(() => {
+                  toast.success("Address saved.");
+                  form.reset();
+                  void queryClient.invalidateQueries({ queryKey: ["records", "/me/addresses"] });
+                })
+                .catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "That did not work."));
+            }}
+          >
+            <div className="form-grid">
+              <div className="field">
+                <label>Label</label>
+                <input name="label" placeholder="Warehouse or shop" />
+              </div>
+              <div className="field">
+                <label>Recipient</label>
+                <input name="recipientName" required />
+              </div>
+              <div className="field">
+                <label>Phone</label>
+                <input name="phone" />
+              </div>
+              <div className="field form-full">
+                <label>Address line</label>
+                <input name="line1" required />
+              </div>
+              <div className="field">
+                <label>Town / city</label>
+                <input name="city" required />
+              </div>
+              <div className="field">
+                <label>Postcode</label>
+                <input name="postalCode" required />
+              </div>
+            </div>
+            <label className="check-field">
+              <input name="isDefault" type="checkbox" />
+              Use as the default address
+            </label>
+            {error ? <p className="form-note">{error}</p> : null}
+            <Button className="mt-5">Save address</Button>
+          </form>
+        </div>
+      </section>
+    </div>
+  );
+}
+function ReturnsList() {
+  const requests = useRecords<FulfillmentRow[]>("/fulfillment-requests");
+  const rows = (requests.data ?? []).filter((row) => row.status === "returned" || row.status === "failed_delivery");
+  return (
+    <section className="panel">
+      <div className="panel-head">
+        <h3>Returns and failed deliveries</h3>
+      </div>
+      <div className="panel-body">
+        <p className="form-note">A return does not put the stock back on the shelf and does not refund the wholesale payment.</p>
+      </div>
+      <div className="table-scroll">
+        <table className="data-table">
+          <thead>
+            <tr>
+              <th>Reference</th>
+              <th>Recipient</th>
+              <th>Status</th>
+              <th>Date</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.length === 0 ? (
+              <tr>
+                <td colSpan={4}>{requests.isLoading ? "Loading…" : "No returns or failed deliveries."}</td>
+              </tr>
+            ) : (
+              rows.map((row) => (
+                <tr key={row.id}>
+                  <td>{row.resellerOrderReference}</td>
+                  <td>
+                    {row.recipientName}
+                    <small>
+                      {row.city} {row.postalCode}
+                    </small>
+                  </td>
+                  <td>
+                    <Status status={titleStatus(row.status)} />
+                  </td>
+                  <td>{ukDate(row.createdAt)}</td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
+function WarehouseDesk() {
+  const queryClient = useQueryClient();
+  const warehouses = useRecords<{ id: string; code: string; name: string; city: string | null; postalCode: string | null; isDefault: boolean }[]>("/admin/warehouses");
+  const couriers = useRecords<{ id: string; name: string; code: string; isActive: boolean }[]>("/admin/couriers");
+  const [error, setError] = useState("");
+  return (
+    <div className="settings-grid">
+      <section className="panel">
+        <div className="panel-head">
+          <h3>Warehouses</h3>
+        </div>
+        <div className="table-scroll">
+          <table className="data-table">
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th>Code</th>
+                <th>Location</th>
+              </tr>
+            </thead>
+            <tbody>
+              {(warehouses.data ?? []).map((row) => (
+                <tr key={row.id}>
+                  <td>
+                    {row.name} {row.isDefault ? <Status status="Default" /> : null}
+                  </td>
+                  <td>{row.code}</td>
+                  <td>
+                    {row.city} {row.postalCode}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <div className="panel-body">
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              const form = event.currentTarget;
+              const data = new FormData(form);
+              setError("");
+              void apiFetch("/admin/warehouses", {
+                method: "POST",
+                body: JSON.stringify({
+                  code: String(data.get("code") ?? ""),
+                  name: String(data.get("name") ?? ""),
+                  line1: String(data.get("line1") ?? "") || null,
+                  city: String(data.get("city") ?? "") || null,
+                  postalCode: String(data.get("postalCode") ?? "") || null,
+                  isDefault: false,
+                }),
+              })
+                .then(() => {
+                  toast.success("Warehouse saved.");
+                  form.reset();
+                  void queryClient.invalidateQueries({ queryKey: ["records", "/admin/warehouses"] });
+                })
+                .catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "That did not work."));
+            }}
+          >
+            <div className="form-grid">
+              <div className="field">
+                <label>Name</label>
+                <input name="name" required />
+              </div>
+              <div className="field">
+                <label>Code</label>
+                <input name="code" required />
+              </div>
+              <div className="field">
+                <label>Address</label>
+                <input name="line1" />
+              </div>
+              <div className="field">
+                <label>Town / city</label>
+                <input name="city" />
+              </div>
+              <div className="field">
+                <label>Postcode</label>
+                <input name="postalCode" />
+              </div>
+            </div>
+            {error ? <p className="form-note">{error}</p> : null}
+            <Button className="mt-5">Add warehouse</Button>
+          </form>
+        </div>
+      </section>
+      <section className="panel">
+        <div className="panel-head">
+          <h3>Couriers</h3>
+        </div>
+        <div className="table-scroll">
+          <table className="data-table">
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th>Code</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {(couriers.data ?? []).length === 0 ? (
+                <tr>
+                  <td colSpan={3}>{couriers.isLoading ? "Loading…" : "No couriers yet."}</td>
+                </tr>
+              ) : (
+                couriers.data?.map((row) => (
+                  <tr key={row.id}>
+                    <td>{row.name}</td>
+                    <td>{row.code}</td>
+                    <td>
+                      <Status status={row.isActive ? "Active" : "Inactive"} />
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+        <div className="panel-body">
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              const form = event.currentTarget;
+              const data = new FormData(form);
+              void apiFetch("/admin/couriers", {
+                method: "POST",
+                body: JSON.stringify({
+                  name: String(data.get("name") ?? ""),
+                  code: String(data.get("code") ?? ""),
+                  trackingUrlTemplate: String(data.get("tracking") ?? "") || null,
+                  isActive: true,
+                }),
+              }).then(() => {
+                toast.success("Courier saved.");
+                form.reset();
+                void queryClient.invalidateQueries({ queryKey: ["records", "/admin/couriers"] });
+              });
+            }}
+          >
+            <div className="form-grid">
+              <div className="field">
+                <label>Name</label>
+                <input name="name" required />
+              </div>
+              <div className="field">
+                <label>Code</label>
+                <input name="code" required />
+              </div>
+              <div className="field form-full">
+                <label>Tracking URL</label>
+                <input name="tracking" placeholder="https://example.com/track/{tracking}" />
+              </div>
+            </div>
+            <Button className="mt-5">Add courier</Button>
+          </form>
+        </div>
+      </section>
+    </div>
+  );
+}
+function ActivityList({ section }: { section: string }) {
+  const movements = useRecords<
+    { id: string; type: string; onHandDelta: number; sku: string; productName: string; warehouseName: string; createdAt: string; reason: string | null }[]
+  >("/inventory/movements", section === "movements");
+  const activity = useRecords<{ id: string; action: string; entityType: string; createdAt: string }[]>(
+    "/admin/activity",
+    section !== "movements",
+  );
+  const rows = section === "movements" ? movements.data ?? [] : activity.data ?? [];
+  return (
+    <section className="panel">
+      <div className="panel-head">
+        <h3>{section === "movements" ? "Stock movements" : "Activity"}</h3>
+      </div>
+      <div className="table-scroll">
+        <table className="data-table">
+          <thead>
+            <tr>
+              <th>When</th>
+              <th>What happened</th>
+              <th>Detail</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.length === 0 ? (
+              <tr>
+                <td colSpan={3}>
+                  {(section === "movements" ? movements.isLoading : activity.isLoading) ? "Loading…" : "Nothing recorded yet."}
+                </td>
+              </tr>
+            ) : section === "movements" ? (
+              movements.data?.map((row) => (
+                <tr key={row.id}>
+                  <td>{ukDate(row.createdAt)}</td>
+                  <td>{titleStatus(row.type)}</td>
+                  <td>
+                    {row.productName || row.sku} {row.onHandDelta > 0 ? `+${row.onHandDelta}` : row.onHandDelta} · {row.warehouseName}
+                  </td>
+                </tr>
+              ))
+            ) : (
+              activity.data?.map((row) => (
+                <tr key={row.id}>
+                  <td>{ukDate(row.createdAt)}</td>
+                  <td>{titleStatus(row.action)}</td>
+                  <td>{titleStatus(row.entityType)}</td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
+    </section>
   );
 }
 function PortalContent({ role, section }: { role: Role; section: string }) {
@@ -1839,111 +2472,9 @@ function PortalContent({ role, section }: { role: Role; section: string }) {
   if (["picking", "packing", "dispatch"].includes(section)) return <Operations section={section} />;
   if (section === "notifications") return <Notifications />;
   if (section === "services") return <ServiceSettings />;
-  if (section === "add-product")
-    return (
-      <section className="panel">
-        <div className="panel-head">
-          <h3>Product information</h3>
-        </div>
-        <div className="panel-body">
-          <DemoForm
-            fields={[
-              "Product name",
-              "SKU",
-              "Brand",
-              "Category",
-              "Description",
-              "Wholesale price (£)",
-              "Suggested retail price (£)",
-              "Variant name",
-              "Variant value",
-            ]}
-            action="Save preview product"
-          >
-            <div className="field mt-5">
-              <label>Product images</label>
-              <input type="file" multiple accept="image/*" aria-label="Product images" />
-            </div>
-            <div className="field">
-              <label>Product status</label>
-              <select>
-                <option>Draft</option>
-                <option>Active</option>
-                <option>Archived</option>
-              </select>
-            </div>
-          </DemoForm>
-        </div>
-      </section>
-    );
-  if (section === "profile")
-    return (
-      <div className="settings-grid">
-        <section className="panel">
-          <div className="panel-head">
-            <h3>Business information</h3>
-          </div>
-          <div className="panel-body">
-            <DemoForm
-              fields={[
-                "Business name",
-                "Company registration number",
-                "Business email",
-                "Phone number",
-                "Website",
-                "Business address",
-                "Town / city",
-                "UK postcode",
-              ]}
-            />
-          </div>
-        </section>
-        <section className="panel">
-          <div className="panel-head">
-            <h3>Personal profile</h3>
-          </div>
-          <div className="panel-body">
-            <DemoForm fields={["Full name", "Email address", "Phone number"]} />
-          </div>
-        </section>
-      </div>
-    );
-  if (section === "addresses")
-    return (
-      <div className="settings-grid">
-        <div className="address-card">
-          <Status status="Default address" />
-          <h3 className="mt-4">Bennett Retail Ltd</h3>
-          <p>
-            James Bennett
-            <br />
-            24 King Street
-            <br />
-            Manchester · M2 6AY
-            <br />
-            United Kingdom
-          </p>
-        </div>
-        <section className="panel">
-          <div className="panel-head">
-            <h3>Add saved address</h3>
-          </div>
-          <div className="panel-body">
-            <DemoForm
-              fields={[
-                "Address label",
-                "Full name",
-                "Phone number",
-                "Address line 1",
-                "Town / city",
-                "UK postcode",
-              ]}
-              action="Save preview address"
-            />
-          </div>
-        </section>
-      </div>
-    );
+  if (section === "add-product") return <ProductForm />;
+  if (section === "profile") return <BusinessProfile />;
+  if (section === "addresses") return <AddressBook />;
   if (section === "support")
     return (
       <div className="settings-grid">
@@ -1952,10 +2483,10 @@ function PortalContent({ role, section }: { role: Role; section: string }) {
             <h3>Contact the RA Reseller team</h3>
           </div>
           <div className="panel-body">
-            <DemoForm
-              fields={["Subject", "Order reference", "Message"]}
-              action="Submit preview enquiry"
-            />
+            <p>Send a message from the contact page. The team replies by email.</p>
+            <PageLink to="/contact" variant="outline">
+              Contact us <ArrowRight />
+            </PageLink>
           </div>
         </section>
         <section className="panel">
@@ -1971,155 +2502,9 @@ function PortalContent({ role, section }: { role: Role; section: string }) {
         </section>
       </div>
     );
-  if (section === "roles")
-    return (
-      <section className="panel">
-        <div className="panel-head">
-          <h3>Role configuration</h3>
-          <Status status="Permissions unconfirmed" />
-        </div>
-        <div className="panel-body">
-          <div className="preview-notice">
-            These controls are visual only. Actual permissions will be enforced in the production
-            platform.
-          </div>
-          {["Administrator", "Reseller", "Warehouse staff"].map((r) => (
-            <div className="summary-line" key={r}>
-              <strong>{r}</strong>
-              <select className="field-select" aria-label={`${r} permissions`}>
-                <option>Awaiting approval</option>
-                <option>Custom configuration</option>
-              </select>
-            </div>
-          ))}
-          <Button
-            className="mt-5"
-            onClick={() => toast.info(prototypeResult("Role configuration"))}
-          >
-            Save preview roles
-          </Button>
-        </div>
-      </section>
-    );
-  if (section === "returns")
-    return (
-      <div className="settings-grid">
-        <section className="panel">
-          <div className="panel-head">
-            <h3>Returns & exceptions</h3>
-          </div>
-          <div className="panel-body">
-            <Status status="Returned" />
-            <h3 className="mt-4">FUL-2038 · Recipient unavailable</h3>
-            <p>1 × Nordic Electric Kettle · Inspection pending</p>
-            <DemoForm
-              fields={["Inspection notes", "Product SKU", "Quantity"]}
-              action="Save preview inspection"
-            >
-              <div className="field">
-                <label>Disposition</label>
-                <select>
-                  <option>Awaiting decision</option>
-                  <option>Restock request</option>
-                  <option>Write-off request</option>
-                </select>
-              </div>
-            </DemoForm>
-          </div>
-        </section>
-        <section className="panel">
-          <div className="panel-head">
-            <h3>Report an exception</h3>
-          </div>
-          <div className="panel-body">
-            <DemoForm
-              fields={["Fulfilment reference", "Exception type", "Description"]}
-              action="Report preview exception"
-            />
-          </div>
-        </section>
-      </div>
-    );
-  if (section === "reports")
-    return (
-      <>
-        <Overview role="admin" />
-        <Button variant="outline" onClick={downloadReport}>
-          <ArrowDownToLine />
-          Download sample financial report
-        </Button>
-      </>
-    );
-  if (section === "warehouses")
-    return (
-      <div className="settings-grid">
-        <section className="panel">
-          <div className="panel-head">
-            <h3>Warehouse information</h3>
-          </div>
-          <div className="panel-body">
-            <DemoForm
-              fields={[
-                "Warehouse name",
-                "Warehouse address",
-                "Town / city",
-                "UK postcode",
-                "Contact name",
-                "Phone number",
-              ]}
-              action="Save preview warehouse"
-            />
-          </div>
-        </section>
-        <section className="panel">
-          <div className="panel-head">
-            <h3>Courier information</h3>
-          </div>
-          <div className="panel-body">
-            <DemoForm
-              fields={["Courier name", "Service code", "Tracking URL"]}
-              action="Save preview courier"
-            />
-          </div>
-        </section>
-      </div>
-    );
-  return (
-    <section className="panel">
-      <div className="panel-head">
-        <h3>{section === "movements" ? "Stock movement history" : "Platform activity log"}</h3>
-        <span className="form-note">Sample operational records</span>
-      </div>
-      <div className="table-scroll">
-        <table className="data-table">
-          <thead>
-            <tr>
-              <th>Reference</th>
-              <th>Action</th>
-              <th>Product / context</th>
-              <th>Staff member</th>
-              <th>Date</th>
-            </tr>
-          </thead>
-          <tbody>
-            {[
-              "Stock received",
-              "Picking completed",
-              "Order packed",
-              "Shipment dispatched",
-              "Inventory inspected",
-            ].map((a, i) => (
-              <tr key={a}>
-                <td>ACT-{1248 - i}</td>
-                <td>{a}</td>
-                <td>{products[i]?.sku}</td>
-                <td>Alex Morgan</td>
-                <td>04 Dec 2026 · 10:{42 - i * 5}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </section>
-  );
+  if (section === "roles") return <StaffDesk />;
+  if (section === "returns") return <ReturnsList />;
+  if (section === "reports") return <Overview role="admin" />;
+  if (section === "warehouses") return <WarehouseDesk />;
+  return <ActivityList section={section} />;
 }

@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import { apiFetch } from '../lib/api';
 import { useSession } from '../lib/session';
 import type { Product } from './platform';
 
 type Card = {
+  id: string;
   slug: string;
   name: string;
   description: string | null;
@@ -17,11 +18,12 @@ type Card = {
   variantId?: string | null;
 };
 
-export type LiveProduct = Product & { imageUrl?: string; variantId?: string };
+export type LiveProduct = Product & { imageUrl?: string; variantId?: string; productId?: string };
 
 function toProduct(card: Card, index: number): LiveProduct {
   return {
     id: card.slug,
+    productId: card.id,
     name: card.name,
     category: card.categoryName ?? 'Catalogue',
     brand: card.brandName ?? 'RA Reseller',
@@ -39,25 +41,13 @@ function toProduct(card: Card, index: number): LiveProduct {
 
 export function useLiveCatalog() {
   const { ready, session } = useSession();
-  const [items, setItems] = useState<LiveProduct[]>([]);
-  const [settled, setSettled] = useState(false);
-  useEffect(() => {
-    if (!ready) return;
-    let cancel = false;
-    apiFetch<{ data: Card[] }>('/catalog/products?limit=48&sort=newest')
-      .then((body) => {
-        if (!cancel) setItems(body.data.map(toProduct));
-      })
-      .catch(() => {
-        if (!cancel) setItems([]);
-      })
-      .finally(() => {
-        if (!cancel) setSettled(true);
-      });
-    return () => {
-      cancel = true;
-    };
-  }, [ready, session?.access_token]);
+  const query = useQuery({
+    queryKey: ['catalog', 'products', session?.user?.id ?? 'guest'],
+    enabled: ready,
+    queryFn: () => apiFetch<{ data: Card[] }>('/catalog/products?limit=100&sort=newest'),
+    staleTime: 15_000,
+  });
+  const items = (query.data?.data ?? []).map(toProduct);
   const categories = ['All products', ...new Set(items.map((item) => item.category))];
-  return { products: items, categories, live: items.length > 0, settled };
+  return { products: items, categories, live: items.length > 0, settled: ready && !query.isLoading };
 }

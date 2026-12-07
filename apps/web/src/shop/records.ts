@@ -68,6 +68,8 @@ export type ResellerRow = {
 
 export type BalanceRow = {
   id: string;
+  warehouseId: string;
+  variantId: string | null;
   sku: string;
   productName: string;
   warehouseName: string;
@@ -79,6 +81,8 @@ export type BalanceRow = {
 
 export type AllocationRow = {
   id: string;
+  variantId: string;
+  warehouseId: string;
   sku: string;
   productName: string;
   status: string;

@@ -3,7 +3,9 @@ import { Link } from "./router";
 import { ArrowRight, ChevronDown, Menu, Search, ShieldCheck, Truck, X } from "lucide-react";
 import { Button } from "./button";
 import { Brand, PageLink } from "./primitives";
+import { useLiveCatalog } from "./live";
 export function PublicShell({ children }: { children: React.ReactNode }) {
+  const { products, categories } = useLiveCatalog();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   return (
@@ -20,9 +22,32 @@ export function PublicShell({ children }: { children: React.ReactNode }) {
         <div className="container header-inner">
           <Brand />
           <nav className={open ? "public-nav nav-open" : "public-nav"}>
-            <Link to="/products">
-              Products <ChevronDown size={13} />
-            </Link>
+            <div className="nav-products">
+              <Link to="/products">
+                Products <ChevronDown size={13} />
+              </Link>
+              <div className="product-menu">
+                <div>
+                  <h4>Categories</h4>
+                  <Link to="/products">All products</Link>
+                  {categories
+                    .filter((category) => category !== "All products")
+                    .map((category) => (
+                      <Link key={category} to="/products" search={{ category }}>
+                        {category}
+                      </Link>
+                    ))}
+                </div>
+                <div className="product-menu-list">
+                  <h4>Products</h4>
+                  {products.map((product) => (
+                    <Link key={product.id} to={`/products/${product.id}`}>
+                      {product.name}
+                    </Link>
+                  ))}
+                </div>
+              </div>
+            </div>
             <Link to="/how-it-works">How it works</Link>
             <Link to="/services">Fulfilment services</Link>
             <Link to="/about">About us</Link>

@@ -13,13 +13,14 @@ import {
   Warehouse,
   Watch,
   LampDesk,
+  PenLine,
 } from "lucide-react";
 import { Button } from "./button";
 import { warehouseImage } from "./assets";
 import { useLiveCatalog } from "./live";
 import { PublicShell } from "./public-shell";
 import { CheckLine, PageLink, ProductCard, SectionTitle } from "./primitives";
-const icons = [LampDesk, Headphones, ShoppingBag, Leaf, Watch];
+const icons = [LampDesk, Headphones, ShoppingBag, Leaf, PenLine, Watch];
 export function Home() {
   const [category, setCategory] = useState("All products");
   const { products, categories } = useLiveCatalog();
@@ -110,7 +111,7 @@ export function Home() {
             }
           />
           <div className="category-grid">
-            {categories.slice(1, 6).map((c, i) => {
+            {categories.filter((c) => c !== "All products").map((c, i) => {
               const Icon = icons[i] ?? Box;
               return (
                 <Link
@@ -140,7 +141,7 @@ export function Home() {
               }
             />
             <div className="category-tabs">
-              {categories.slice(0, 6).map((c) => (
+              {categories.map((c) => (
                 <Button
                   variant="ghost"
                   key={c}

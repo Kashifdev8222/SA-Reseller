@@ -74,7 +74,7 @@ export function inventoryRouter(env: ApiEnv, resolveActor?: AuthResolver) {
       const { data, error } = await supabase
         .from('inventory_balances')
         .select(
-          'id, on_hand, reserved_quantity, payment_hold_quantity, allocated_quantity, warehouses(name, code), product_variants(id, sku, name, products(name))',
+          'id, warehouse_id, on_hand, reserved_quantity, payment_hold_quantity, allocated_quantity, warehouses(name, code), product_variants(id, sku, name, products(name))',
         )
         .order('updated_at', { ascending: false });
       if (error) throw new AppError(409, 'CONFLICT', 'Stock could not be loaded.');
@@ -91,6 +91,7 @@ export function inventoryRouter(env: ApiEnv, resolveActor?: AuthResolver) {
           const available = row.on_hand - row.reserved_quantity - row.payment_hold_quantity - row.allocated_quantity;
           return {
             id: row.id,
+            warehouseId: row.warehouse_id,
             variantId: variant?.id ?? null,
             sku: variant?.sku ?? '',
             variantName: variant?.name ?? '',

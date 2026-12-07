@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { SlidersHorizontal, Grid2X2, List, ArrowRight } from "lucide-react";
 import { Button } from "./button";
 import { money } from "./platform";
@@ -149,7 +150,9 @@ export function Catalogue({
     </div>
   );
 }
-export function PublicCatalogue({ category }: { category: string }) {
+export function PublicCatalogue() {
+  const [params] = useSearchParams();
+  const category = params.get("category") || "All products";
   return (
     <PublicShell>
       <main className="container">
@@ -162,7 +165,7 @@ export function PublicCatalogue({ category }: { category: string }) {
             and fulfilment that works around you.
           </p>
         </div>
-        <Catalogue initialCategory={category} />
+        <Catalogue key={category} initialCategory={category} />
       </main>
     </PublicShell>
   );

@@ -59,7 +59,7 @@ export function App() {
       <AccountCache />
       <Routes>
         <Route index element={<Home />} />
-        <Route path="products" element={<PublicCatalogue category="All products" />} />
+        <Route path="products" element={<PublicCatalogue />} />
         <Route path="products/:id" element={<ProductRoute />} />
         <Route path="how-it-works" element={<InfoPage page="how-it-works" />} />
         <Route path="services" element={<InfoPage page="services" />} />
