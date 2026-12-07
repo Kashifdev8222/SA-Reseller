@@ -75,6 +75,14 @@ select.field {
   font-size: 0.925rem;
 }
 
+.shop {
+  --color-pine: #007782;
+}
+
+.shop .field:focus {
+  outline-color: #007782;
+}
+
 .shop-btn {
   display: inline-flex;
   align-items: center;

@@ -1,13 +1,14 @@
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ProductCard, ProductSkeleton } from '../components/ProductCard';
+import { ProductCard, ProductSkeleton, type ShopCard } from '../components/ProductCard';
 import { apiFetch } from '../lib/api';
 import { defaultCatalogKey, fetchDefaultCatalog } from '../lib/catalog';
 
 type Named = { id: string; name: string; slug: string };
 
-const PER_ROW = 5;
+const PER_ROW = 3;
+const LEAD_ROWS = 3;
 
 export function HomePage() {
   const products = useQuery({ queryKey: defaultCatalogKey, queryFn: fetchDefaultCatalog });
@@ -19,11 +20,16 @@ export function HomePage() {
     queryKey: ['brands'],
     queryFn: () => apiFetch<{ data: Named[] }>('/catalog/brands'),
   });
-  const [rows, setRows] = useState(1);
+  const [extraRows, setExtraRows] = useState(0);
   const listed = products.data?.data ?? [];
-  const first = listed.slice(0, PER_ROW);
-  const rest = listed.slice(PER_ROW, rows * PER_ROW);
-  const hasMore = rows * PER_ROW < listed.length;
+  const lead = listed.slice(0, LEAD_ROWS * PER_ROW);
+  const tailStart = LEAD_ROWS * PER_ROW;
+  const tailEnd = tailStart + PER_ROW * (1 + extraRows * 2);
+  const tail = listed.slice(tailStart, tailEnd);
+  const hasMore = tailEnd < listed.length;
+  const brandSlug = new Map((brands.data?.data ?? []).map((brand) => [brand.name, brand.slug]));
+  const categoryChips = categoryLinks(categories.data?.data ?? [], listed, brandSlug);
+  const brandChips = brandLinks(brands.data?.data ?? [], listed);
 
   return (
     <div>
@@ -44,40 +50,22 @@ export function HomePage() {
 
       <section className="mx-auto max-w-7xl px-4 py-8 sm:px-6">
         {products.isError ? <p className="text-sm text-clay">The catalog could not be loaded.</p> : null}
-        <div className="grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 lg:grid-cols-5">
+        <div className="grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3">
           {products.isLoading
-            ? Array.from({ length: PER_ROW }, (_, index) => <ProductSkeleton key={index} />)
-            : first.map((product) => <ProductCard key={product.id} product={product} />)}
+            ? Array.from({ length: LEAD_ROWS * PER_ROW }, (_, index) => <ProductSkeleton key={index} />)
+            : lead.map((product) => <ProductCard key={product.id} product={product} />)}
         </div>
       </section>
 
-      <section className="mx-auto grid max-w-7xl gap-5 px-4 pb-4 sm:px-6 lg:grid-cols-2">
-        <div className="shop-panel rounded-lg border border-line px-8 py-6">
-          <h2>Categories</h2>
-          <div className="mt-4 flex flex-wrap gap-2">
-            {(categories.data?.data ?? []).map((category) => (
-              <Link key={category.id} to={`/catalog/${category.slug}`} className="rounded-md border border-line px-3 py-1.5 text-sm text-[#15191a] hover:border-[#15191a]">
-                {category.name}
-              </Link>
-            ))}
-          </div>
-        </div>
-        <div className="shop-panel rounded-lg border border-line px-8 py-6">
-          <h2>Brands</h2>
-          <div className="mt-4 flex flex-wrap gap-2">
-            {(brands.data?.data ?? []).map((brand) => (
-              <Link key={brand.id} to={`/catalog?brand=${brand.slug}`} className="rounded-md border border-line px-3 py-1.5 text-sm text-[#15191a] hover:border-[#15191a]">
-                {brand.name}
-              </Link>
-            ))}
-          </div>
-        </div>
+      <section className="mx-auto grid max-w-7xl gap-5 px-4 pb-2 sm:px-6 lg:grid-cols-2">
+        <ChipPanel title="Categories" chips={categoryChips} />
+        <ChipPanel title="Brands" chips={brandChips} />
       </section>
 
-      {rest.length > 0 ? (
-        <section className="mx-auto max-w-7xl px-4 py-8 sm:px-6">
-          <div className="grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 lg:grid-cols-5">
-            {rest.map((product) => (
+      {tail.length > 0 ? (
+        <section className="mx-auto max-w-7xl px-4 pt-8 sm:px-6">
+          <div className="grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3">
+            {tail.map((product) => (
               <ProductCard key={product.id} product={product} />
             ))}
           </div>
@@ -86,11 +74,74 @@ export function HomePage() {
 
       {hasMore ? (
         <div className="flex justify-center py-8">
-          <button type="button" className="shop-btn" onClick={() => setRows((count) => count + 2)}>
+          <button type="button" className="shop-btn" onClick={() => setExtraRows((count) => count + 1)}>
             See more
           </button>
         </div>
-      ) : null}
+      ) : (
+        <div className="h-8" />
+      )}
     </div>
   );
+}
+
+function ChipPanel({ title, chips }: { title: string; chips: { key: string; label: string; to: string }[] }) {
+  return (
+    <div className="shop-panel rounded-lg border border-line px-8 py-6">
+      <h2>{title}</h2>
+      <div className="mt-4 flex flex-wrap gap-2">
+        {chips.map((chip) => (
+          <Link key={chip.key} to={chip.to} className="rounded-md border border-line px-3 py-1.5 text-sm text-[#15191a] hover:border-[#15191a]">
+            {chip.label}
+          </Link>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function categoryLinks(categories: Named[], products: ShopCard[], brandSlug: Map<string, string>) {
+  const chips = categories.map((category) => ({
+    key: category.id,
+    label: category.name,
+    to: `/catalog/${category.slug}`,
+  }));
+  const seen = new Set<string>();
+  for (const product of products) {
+    if (!product.categorySlug || !product.categoryName || !product.brandName) continue;
+    const slug = brandSlug.get(product.brandName);
+    if (!slug) continue;
+    const key = `${product.categorySlug}:${slug}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    chips.push({
+      key,
+      label: `${product.categoryName} | ${product.brandName}`,
+      to: `/catalog/${product.categorySlug}?brand=${slug}`,
+    });
+  }
+  return chips;
+}
+
+function brandLinks(brands: Named[], products: ShopCard[]) {
+  const chips = brands.map((brand) => ({
+    key: brand.id,
+    label: brand.name,
+    to: `/catalog?brand=${brand.slug}`,
+  }));
+  const seen = new Set<string>();
+  for (const product of products) {
+    if (!product.categorySlug || !product.categoryName || !product.brandName) continue;
+    const brand = brands.find((item) => item.name === product.brandName);
+    if (!brand) continue;
+    const key = `${brand.slug}:${product.categorySlug}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    chips.push({
+      key,
+      label: `${brand.name} | ${product.categoryName}`,
+      to: `/catalog/${product.categorySlug}?brand=${brand.slug}`,
+    });
+  }
+  return chips;
 }

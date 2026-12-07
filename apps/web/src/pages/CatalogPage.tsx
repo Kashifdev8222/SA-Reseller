@@ -75,14 +75,14 @@ export function CatalogPage() {
       <aside className="h-fit rounded-2xl bg-white p-4 lg:sticky lg:top-28">
         <p className="text-xs font-semibold tracking-[0.14em] text-ink/40 uppercase">Categories</p>
         <nav className="mt-3 grid gap-1 text-sm">
-          <Link to="/catalog" className={`rounded-lg px-3 py-2 ${categorySlug ? 'hover:bg-mist' : 'bg-[#e8f0fe] font-semibold text-pine'}`}>
+          <Link to="/catalog" className={`rounded-lg px-3 py-2 ${categorySlug ? 'hover:bg-mist' : 'bg-[#e5f4f4] font-semibold text-pine'}`}>
             All products
           </Link>
           {(categories.data?.data ?? []).map((category) => (
             <Link
               key={category.id}
               to={`/catalog/${category.slug}`}
-              className={`rounded-lg px-3 py-2 ${category.slug === categorySlug ? 'bg-[#e8f0fe] font-semibold text-pine' : 'hover:bg-mist'}`}
+              className={`rounded-lg px-3 py-2 ${category.slug === categorySlug ? 'bg-[#e5f4f4] font-semibold text-pine' : 'hover:bg-mist'}`}
             >
               {category.name}
             </Link>

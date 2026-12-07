@@ -66,7 +66,7 @@ export function SiteShell() {
   }
 
   return (
-    <div className="min-h-screen bg-white text-ink">
+    <div className="shop min-h-screen bg-white text-ink">
       <header className="sticky top-0 z-30 border-b border-line bg-white">
         <div className="mx-auto flex max-w-7xl items-center gap-4 px-4 py-2 sm:px-6">
           <Logo />
@@ -174,27 +174,39 @@ export function SiteShell() {
       <main>
         <Outlet />
       </main>
-      <footer className="mt-8 border-t border-line bg-white">
-        <div className="mx-auto grid max-w-6xl gap-8 px-4 py-12 sm:grid-cols-3">
-          <FooterColumn title="Shop">
-            <FooterLink to="/">Home</FooterLink>
-            <FooterLink to="/catalog">Products</FooterLink>
+      <footer className="mt-4 border-t border-line bg-white">
+        <div className="mx-auto grid max-w-6xl gap-10 px-6 py-14 sm:grid-cols-3">
+          <FooterColumn title="RA Reseller">
             <FooterLink to="/about">About</FooterLink>
+            <FooterLink to="/how-it-works">How it works</FooterLink>
+            <FooterLink to="/catalog">Catalog</FooterLink>
             <FooterLink to="/contact">Contact</FooterLink>
+            <FooterLink to="/register">Apply</FooterLink>
           </FooterColumn>
           <FooterColumn title="Discover">
-            <FooterLink to="/how-it-works">How it works</FooterLink>
-            <FooterLink to="/contact">Contact</FooterLink>
+            <FooterLink to="/catalog">All products</FooterLink>
+            {(categories.data?.data ?? []).map((category) => (
+              <FooterLink key={category.id} to={`/catalog/${category.slug}`}>
+                {category.name}
+              </FooterLink>
+            ))}
           </FooterColumn>
-          <FooterColumn title="Account">
-            <FooterLink to="/register">Apply</FooterLink>
-            <FooterLink to="/sign-in">Sign in</FooterLink>
+          <FooterColumn title="Help">
+            <FooterLink to="/how-it-works">How it works</FooterLink>
+            <FooterLink to="/catalog">Buying</FooterLink>
+            <FooterLink to="/register">Selling</FooterLink>
+            <FooterLink to="/contact">Contact</FooterLink>
             <FooterLink to="/terms">Terms</FooterLink>
             <FooterLink to="/privacy">Privacy</FooterLink>
           </FooterColumn>
         </div>
         <div className="border-t border-line">
-          <p className="mx-auto max-w-6xl px-4 py-4 text-xs text-ink/45">RA Reseller · United Kingdom</p>
+          <div className="mx-auto flex max-w-6xl flex-wrap gap-x-6 gap-y-2 px-6 py-5 text-xs text-[#5a6566]">
+            <Link className="hover:underline" to="/privacy">Privacy</Link>
+            <Link className="hover:underline" to="/terms">Terms</Link>
+            <Link className="hover:underline" to="/contact">Contact</Link>
+            <span className="ml-auto">RA Reseller · United Kingdom</span>
+          </div>
         </div>
       </footer>
     </div>
@@ -204,8 +216,8 @@ export function SiteShell() {
 function FooterColumn({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div>
-      <p className="text-sm font-semibold">{title}</p>
-      <div className="mt-4 grid gap-2.5 text-sm text-ink/60">{children}</div>
+      <p className="text-base font-medium text-[#15191a]">{title}</p>
+      <div className="mt-5 grid gap-3 text-sm text-[#5a6566]">{children}</div>
     </div>
   );
 }
