@@ -18,12 +18,12 @@ export type ShopCard = {
 
 export function ProductSkeleton() {
   return (
-    <div className="overflow-hidden rounded-2xl bg-white shadow-[0_1px_2px_rgba(17,17,17,0.04)]">
-      <div className="aspect-square animate-pulse bg-[#ececec]" />
-      <div className="space-y-2 px-3.5 py-4">
-        <div className="h-3 w-16 animate-pulse rounded bg-[#ececec]" />
-        <div className="h-4 w-3/4 animate-pulse rounded bg-[#ececec]" />
-        <div className="h-5 w-20 animate-pulse rounded bg-[#ececec]" />
+    <div>
+      <div className="aspect-[2/3] animate-pulse rounded-[6px] bg-[#edf2f2]" />
+      <div className="space-y-2 px-1 pt-2">
+        <div className="h-4 w-16 animate-pulse rounded bg-[#edf2f2]" />
+        <div className="h-3 w-3/4 animate-pulse rounded bg-[#edf2f2]" />
+        <div className="h-3 w-1/2 animate-pulse rounded bg-[#edf2f2]" />
       </div>
     </div>
   );
@@ -42,17 +42,17 @@ export function ProductCard({ product }: { product: ShopCard }) {
       to={`/catalog/product/${product.slug}`}
       className="block min-w-0"
     >
-      <div className="flex aspect-[4/5] items-center justify-center overflow-hidden rounded-xl bg-[#f6f6f6]">
+      <div className="aspect-[2/3] overflow-hidden rounded-[6px] bg-[#edf2f2]">
         {product.imagePath ? (
-          <img src={product.imagePath} alt={product.name} className="h-full w-full object-contain" />
+          <img src={product.imagePath} alt={product.name} className="h-full w-full object-cover" />
         ) : (
           <ProductPhoto name={product.name} imagePath={product.imagePath} />
         )}
       </div>
-      <div className="pt-2">
-        <p className="text-sm font-semibold text-pine">{price}</p>
-        <h3 className="mt-0.5 line-clamp-2 text-sm leading-5">{product.name}</h3>
-        <p className="mt-0.5 text-xs text-ink/50">{[product.brandName, product.inStock ? (trade ? 'Wholesale' : 'Suggested retail') : 'Out of stock'].filter(Boolean).join(' · ')}</p>
+      <div className="px-1 pt-2">
+        <p className="text-base font-medium text-pine">{price}</p>
+        <p className="mt-0.5 truncate text-sm text-[#15191a]">{product.name}</p>
+        <p className="mt-0.5 truncate text-[13px] text-[#5a6566]">{[product.brandName, product.inStock ? (trade ? 'Wholesale' : 'Suggested retail') : 'Out of stock'].filter(Boolean).join(' · ')}</p>
       </div>
     </Link>
   );

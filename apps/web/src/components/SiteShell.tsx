@@ -68,13 +68,13 @@ export function SiteShell() {
   return (
     <div className="min-h-screen bg-white text-ink">
       <header className="sticky top-0 z-30 border-b border-line bg-white">
-        <div className="mx-auto flex max-w-7xl items-center gap-4 px-4 py-3">
+        <div className="mx-auto flex max-w-7xl items-center gap-4 px-4 py-2 sm:px-6">
           <Logo />
-          <div className="hidden h-11 min-w-0 flex-1 items-stretch rounded-lg bg-[#f2f4f4] md:flex">
+          <div className="hidden h-9 min-w-0 flex-1 items-stretch rounded-[6px] bg-[#edf2f2] md:flex">
             <div ref={menuRef} className="relative shrink-0">
               <button
                 type="button"
-                className="inline-flex h-full items-center gap-1 px-4 text-sm font-medium"
+                className="inline-flex h-full items-center gap-1 rounded-[6px] px-4 text-sm text-[#5a6566]"
                 aria-expanded={productsOpen}
                 onClick={() => setProductsOpen((value) => !value)}
               >
@@ -82,15 +82,13 @@ export function SiteShell() {
                 <ChevronDown size={16} />
               </button>
               {productsOpen ? (
-                <div className="absolute top-[calc(100%+8px)] left-0 z-40 w-44 rounded-xl bg-white py-1.5 shadow-[0_8px_24px_rgba(17,17,17,0.14)]">
-                  <Link className="block px-4 py-2 text-sm hover:bg-mist" to="/catalog" onClick={() => setProductsOpen(false)}>
+                <div className="absolute top-[calc(100%+6px)] left-0 z-40 w-40 rounded-lg bg-white py-1 shadow-[0_8px_24px_rgba(17,17,17,0.12)]">
+                  <Link className="block px-4 py-2.5 text-sm text-[#15191a] hover:bg-mist" to="/catalog" onClick={() => setProductsOpen(false)}>
                     All products
                   </Link>
-                  {(categories.data?.data ?? []).map((category) => (
-                    <Link key={category.id} className="block px-4 py-2 text-sm hover:bg-mist" to={`/catalog/${category.slug}`} onClick={() => setProductsOpen(false)}>
-                      {category.name}
-                    </Link>
-                  ))}
+                  <Link className="block px-4 py-2.5 text-sm text-[#15191a] hover:bg-mist" to="/how-it-works" onClick={() => setProductsOpen(false)}>
+                    How it works
+                  </Link>
                 </div>
               ) : null}
             </div>
@@ -120,9 +118,9 @@ export function SiteShell() {
             {open ? <X size={18} /> : <Menu size={18} />}
           </button>
         </div>
-        <nav className="mx-auto hidden max-w-7xl flex-wrap items-center justify-center gap-x-6 px-4 md:flex">
+        <nav className="mx-auto hidden h-11 max-w-7xl flex-wrap items-center justify-center gap-x-2 px-6 md:flex">
           {(categories.data?.data ?? []).map((category) => (
-            <Link key={category.id} to={`/catalog/${category.slug}`} className="py-2.5 text-sm text-ink/80 hover:text-ink">
+            <Link key={category.id} to={`/catalog/${category.slug}`} className="px-4 text-[13px] text-[#5a6566] hover:text-[#15191a]">
               {category.name}
             </Link>
           ))}
@@ -236,10 +234,10 @@ function AccountLinks({
   if (!signedIn) {
     return (
       <div className="flex shrink-0 items-center gap-2 whitespace-nowrap">
-        <Link to="/sign-in" className="rounded-full px-3 py-2 text-sm font-semibold text-ink/75 hover:bg-mist" onClick={onNavigate}>
+        <Link to="/sign-in" className="px-3 text-sm text-[#5a6566] hover:text-[#15191a]" onClick={onNavigate}>
           Sign in
         </Link>
-        <Link to="/register" className="btn px-4 py-2 text-sm" onClick={onNavigate}>
+        <Link to="/register" className="shop-btn shop-btn-sm" onClick={onNavigate}>
           Apply
         </Link>
       </div>
