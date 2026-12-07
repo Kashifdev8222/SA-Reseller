@@ -68,44 +68,46 @@ export function SiteShell() {
   return (
     <div className="min-h-screen bg-white text-ink">
       <header className="sticky top-0 z-30 border-b border-line bg-white">
-        <div className="mx-auto flex max-w-7xl items-center gap-3 px-4 py-2.5">
+        <div className="mx-auto flex max-w-7xl items-center gap-4 px-4 py-3">
           <Logo />
-          <div ref={menuRef} className="relative hidden md:block">
-            <button
-              type="button"
-              className="inline-flex items-center gap-1 rounded-lg bg-[#f2f4f4] px-3 py-2 text-sm font-medium"
-              aria-expanded={productsOpen}
-              onClick={() => setProductsOpen((value) => !value)}
-            >
-              Catalogue
-              <ChevronDown size={15} />
-            </button>
-            {productsOpen ? (
-              <div className="absolute top-full left-0 z-40 mt-2 w-52 rounded-xl border border-line bg-white py-2 shadow-[0_12px_32px_rgba(17,17,17,0.12)]">
-                <Link className="block px-4 py-2 text-sm hover:bg-mist" to="/catalog" onClick={() => setProductsOpen(false)}>
-                  All products
-                </Link>
-                {(categories.data?.data ?? []).map((category) => (
-                  <Link key={category.id} className="block px-4 py-2 text-sm hover:bg-mist" to={`/catalog/${category.slug}`} onClick={() => setProductsOpen(false)}>
-                    {category.name}
+          <div className="hidden h-11 min-w-0 flex-1 items-stretch rounded-lg bg-[#f2f4f4] md:flex">
+            <div ref={menuRef} className="relative shrink-0">
+              <button
+                type="button"
+                className="inline-flex h-full items-center gap-1 px-4 text-sm font-medium"
+                aria-expanded={productsOpen}
+                onClick={() => setProductsOpen((value) => !value)}
+              >
+                Catalogue
+                <ChevronDown size={16} />
+              </button>
+              {productsOpen ? (
+                <div className="absolute top-[calc(100%+8px)] left-0 z-40 w-44 rounded-xl bg-white py-1.5 shadow-[0_8px_24px_rgba(17,17,17,0.14)]">
+                  <Link className="block px-4 py-2 text-sm hover:bg-mist" to="/catalog" onClick={() => setProductsOpen(false)}>
+                    All products
                   </Link>
-                ))}
-              </div>
-            ) : null}
+                  {(categories.data?.data ?? []).map((category) => (
+                    <Link key={category.id} className="block px-4 py-2 text-sm hover:bg-mist" to={`/catalog/${category.slug}`} onClick={() => setProductsOpen(false)}>
+                      {category.name}
+                    </Link>
+                  ))}
+                </div>
+              ) : null}
+            </div>
+            <form className="flex min-w-0 flex-1 items-center border-l border-[#e3e5e5] px-3" onSubmit={search}>
+              <Search className="shrink-0 text-ink/45" size={16} />
+              <label className="sr-only" htmlFor="catalog-search">
+                Search the catalog
+              </label>
+              <input
+                id="catalog-search"
+                className="min-w-0 flex-1 bg-transparent px-3 text-sm outline-none"
+                placeholder="Search products"
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+              />
+            </form>
           </div>
-          <form className="hidden h-10 min-w-0 flex-1 items-center rounded-full bg-[#f2f4f4] px-4 md:flex" onSubmit={search}>
-            <Search className="shrink-0 text-ink/40" size={16} />
-            <label className="sr-only" htmlFor="catalog-search">
-              Search the catalog
-            </label>
-            <input
-              id="catalog-search"
-              className="min-w-0 flex-1 bg-transparent px-3 text-sm outline-none"
-              placeholder="Search products"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-            />
-          </form>
           <div className="hidden md:block">
             <AccountLinks signedIn={Boolean(session)} roles={roles} permissions={permissions} onSignOut={signOut} />
           </div>

@@ -87,7 +87,7 @@ export function ProductPage() {
   if (product.isLoading) {
     return (
       <section className="mx-auto grid max-w-6xl items-start gap-8 px-4 py-8 lg:grid-cols-2">
-        <div className="aspect-square animate-pulse rounded-3xl bg-[#ececec]" />
+        <div className="aspect-[4/5] animate-pulse rounded-2xl bg-[#f6f6f6]" />
         <div className="space-y-4 pt-4">
           <div className="h-4 w-32 animate-pulse rounded bg-[#ececec]" />
           <div className="h-10 w-2/3 animate-pulse rounded bg-[#ececec]" />
@@ -109,8 +109,12 @@ export function ProductPage() {
 
   return (
     <section className="mx-auto grid max-w-6xl items-start gap-8 px-4 py-8 lg:grid-cols-2">
-      <div className="min-w-0 overflow-hidden rounded-3xl bg-white shadow-sm ring-1 ring-black/5">
-        <ProductPhoto name={item.name} imagePath={item.imagePath} />
+      <div className="flex aspect-[4/5] min-w-0 items-center justify-center overflow-hidden rounded-2xl bg-[#f6f6f6]">
+        {item.imagePath ? (
+          <img src={item.imagePath} alt={item.name} className="h-full w-full object-contain" />
+        ) : (
+          <ProductPhoto name={item.name} imagePath={item.imagePath} />
+        )}
       </div>
       <div className="min-w-0">
         <p className="text-sm text-ink/55">
@@ -123,13 +127,13 @@ export function ProductPage() {
         <p className="mt-2 text-sm text-ink/50">Stored in the UK warehouse and sent by RA Reseller.</p>
         <p className="mt-4 max-w-xl text-lg leading-relaxed text-ink/75">{item.description}</p>
         {variant ? (
-          <div className="mt-8 rounded-3xl bg-white p-6 shadow-sm ring-1 ring-black/5">
+          <div className="mt-8">
             <div className="flex flex-wrap items-end justify-between gap-4">
               <div>
                 {variant.wholesalePriceMinor !== undefined ? (
                   <>
                     <p className="text-sm text-ink/55">Wholesale price</p>
-                    <p className="text-4xl text-pine-deep">{formatPence(variant.wholesalePriceMinor)}</p>
+                    <p className="text-3xl font-semibold text-pine">{formatPence(variant.wholesalePriceMinor)}</p>
                     <p className="mt-2 text-sm text-ink/70">
                       Suggested retail {variant.suggestedRetailMinor === null ? 'not set' : formatPence(variant.suggestedRetailMinor)}
                       {variant.availableQuantity !== undefined ? ` · ${variant.availableQuantity} available` : ''}
@@ -138,7 +142,7 @@ export function ProductPage() {
                 ) : (
                   <>
                     <p className="text-sm text-ink/55">Suggested retail</p>
-                    <p className="text-4xl text-pine-deep">
+                    <p className="text-3xl font-semibold text-pine">
                       {variant.suggestedRetailMinor === null ? 'Not published' : formatPence(variant.suggestedRetailMinor)}
                     </p>
                     <p className="mt-2 text-sm text-ink/70">Wholesale price is visible after an active reseller signs in.</p>

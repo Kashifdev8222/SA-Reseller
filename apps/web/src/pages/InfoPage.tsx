@@ -34,9 +34,9 @@ export function InfoPage({ page }: { page: keyof typeof pages }) {
   const content = pages[page];
   return (
     <section className="mx-auto max-w-3xl px-4 py-16">
-      <p className="text-sm font-semibold tracking-[0.16em] text-pine uppercase">{content.kicker}</p>
-      <h1 className="mt-2 text-5xl">{content.title}</h1>
-      <div className="mt-8 space-y-4 rounded-3xl bg-white p-6 leading-relaxed text-ink/80 shadow-[0_1px_2px_rgba(17,17,17,0.04)] sm:p-8">
+      <p className="text-sm font-medium text-pine">{content.kicker}</p>
+      <h1 className="mt-2 text-3xl font-semibold sm:text-4xl">{content.title}</h1>
+      <div className="mt-8 space-y-4 leading-relaxed text-ink/80">
         {content.body.map((paragraph) => (
           <p key={paragraph}>{paragraph}</p>
         ))}

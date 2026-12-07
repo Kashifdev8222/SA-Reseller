@@ -26,14 +26,14 @@ export function HomePage() {
 
   return (
     <div>
-      <section className="relative h-[340px] overflow-hidden bg-[#f6c400] sm:h-[480px]">
-        <img src="/catalog/studio-headphones.jpg" alt="" className="absolute inset-0 h-full w-full object-cover object-[70%_center]" />
-        <div className="absolute top-1/2 left-4 w-[min(100%-2rem,20rem)] -translate-y-1/2 rounded-2xl bg-white p-5 shadow-[0_8px_30px_rgba(17,17,17,0.12)] sm:left-16 sm:p-7">
-          <h1 className="text-[1.65rem] leading-tight font-semibold tracking-tight sm:text-3xl">Buy the stock. We store it and send it.</h1>
-          <Link to="/catalog" className="btn mt-5 w-full">
+      <section className="relative h-[460px] w-full overflow-hidden sm:h-[600px]">
+        <img src="/hero.jpg" alt="" className="absolute inset-0 h-full w-full object-cover object-center" />
+        <div className="absolute top-1/2 left-4 w-[min(100%-2rem,22rem)] -translate-y-1/2 rounded-2xl bg-white p-6 shadow-[0_10px_30px_rgba(17,17,17,0.12)] sm:left-[7%] sm:p-8">
+          <h1 className="text-[1.7rem] leading-[1.15] font-semibold tracking-tight sm:text-[2rem]">Buy the stock. We store it and send it.</h1>
+          <Link to="/catalog" className="btn mt-6 w-full" style={{ borderRadius: '0.5rem' }}>
             Browse the catalog
           </Link>
-          <Link to="/how-it-works" className="mt-3 block text-center text-sm font-medium text-pine">
+          <Link to="/how-it-works" className="mt-4 block text-center text-sm font-medium text-pine">
             How it works
           </Link>
         </div>

@@ -47,16 +47,16 @@ const points = [
 
 export function HowItWorksPage() {
   return (
-    <div className="bg-[#f6f3ee]">
+    <div className="bg-white">
       <section className="mx-auto max-w-6xl px-4 py-14">
-        <p className="text-xs font-semibold tracking-[0.16em] text-pine uppercase">How it works</p>
-        <h1 className="mt-3 max-w-3xl text-4xl leading-tight sm:text-5xl">You sell. We store, pack, and deliver.</h1>
+        <p className="text-sm font-medium text-pine">How it works</p>
+        <h1 className="mt-3 max-w-3xl text-3xl leading-tight font-semibold sm:text-4xl">You sell. We store, pack, and deliver.</h1>
         <p className="mt-4 max-w-2xl text-lg leading-relaxed text-ink/70">
           This is a UK wholesale warehouse. Your customer pays you. You pay RA Reseller for the goods, and delivery is charged on its own.
         </p>
         <ol className="mt-10 grid gap-4 md:grid-cols-3">
           {flow.map((step) => (
-            <li key={step.number} className="rounded-3xl bg-white p-6">
+            <li key={step.number} className="rounded-2xl border border-line p-6">
               <span className="grid h-11 w-11 place-items-center rounded-full bg-pine text-lg font-bold text-white">{step.number}</span>
               <h2 className="mt-4 text-2xl">{step.title}</h2>
               <p className="mt-2 text-sm leading-relaxed text-ink/65">{step.body}</p>
