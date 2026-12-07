@@ -46,7 +46,10 @@ export function createApp(env: ApiEnv, options: AppOptions = {}) {
   });
   app.use(
     cors({
-      origin: env.corsOrigins,
+      origin(origin, callback) {
+        const local = Boolean(origin && /^https?:\/\/(localhost|127\.0\.0\.1):\d+$/.test(origin));
+        callback(null, !origin || local || env.corsOrigins.includes(origin));
+      },
       allowedHeaders: ['Authorization', 'Content-Type', 'Idempotency-Key'],
     }),
   );

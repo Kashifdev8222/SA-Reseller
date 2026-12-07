@@ -17,6 +17,7 @@
     "react-dom": "^19.2.1",
     "react-hook-form": "^7.67.0",
     "react-router-dom": "^7.10.1",
+    "sonner": "^2.0.8",
     "zod": "^3.25.76"
   },
   "devDependencies": {

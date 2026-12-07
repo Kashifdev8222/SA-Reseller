@@ -1,33 +1,14 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useEffect, useRef } from 'react';
-import { Navigate, Route, Routes } from 'react-router-dom';
-import { DeskShell } from './components/DeskShell';
-import { SiteShell } from './components/SiteShell';
+import { Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom';
 import { useSession } from './lib/session';
-import { ActivityPage } from './pages/ActivityPage';
-import { AdminAdjustmentsPage } from './pages/AdminAdjustmentsPage';
-import { AdminCatalogPage } from './pages/AdminCatalogPage';
-import { AdminDeliveryPage } from './pages/AdminDeliveryPage';
-import { AdminReportsPage } from './pages/AdminReportsPage';
-import { AdminDeskPage } from './pages/AdminDeskPage';
-import { AdminStockPage } from './pages/AdminStockPage';
-import { CatalogPage } from './pages/CatalogPage';
-import { HomePage } from './pages/HomePage';
-import { HowItWorksPage } from './pages/HowItWorksPage';
-import { InfoPage } from './pages/InfoPage';
-import { NoticesPage } from './pages/NoticesPage';
-import { ParcelPage } from './pages/ParcelPage';
-import { ProductPage } from './pages/ProductPage';
-import { RegisterPage } from './pages/RegisterPage';
-import { ResellerDeskPage } from './pages/ResellerDeskPage';
-import { FulfillmentPage } from './pages/FulfillmentPage';
-import { ResellerOrdersPage } from './pages/ResellerOrdersPage';
-import { SignInPage } from './pages/SignInPage';
-import { StatementPage } from './pages/StatementPage';
-import { WarehouseDeskPage } from './pages/WarehouseDeskPage';
-import { WarehouseReportsPage } from './pages/WarehouseReportsPage';
-import { WarehouseQueuePage } from './pages/WarehouseQueuePage';
-import { WarehouseTrackingPage } from './pages/WarehouseTrackingPage';
+import { useAccount } from './shop/account';
+import { PublicCatalogue } from './shop/catalogue';
+import { Home } from './shop/home';
+import { Portal } from './shop/portal';
+import { PreviewProvider } from './shop/preview-state';
+import { AccountPage, InfoPage, ProductDetail } from './shop/public-pages';
+import type { Role } from './shop/platform';
 
 function AccountCache() {
   const { ready, session } = useSession();
@@ -50,57 +31,58 @@ function AccountCache() {
 
 function RequireSession({ children }: { children: ReactNode }) {
   const { ready, session } = useSession();
-  if (!ready) return <section className="mx-auto max-w-3xl px-4 py-16">Checking your session…</section>;
-  if (!session) return <Navigate to="/sign-in" replace />;
+  if (!ready) return <section className="container public-content"><h1>Checking your account…</h1></section>;
+  if (!session) return <Navigate to="/login" replace />;
   return children;
+}
+
+function ProductRoute() {
+  const { id = '' } = useParams();
+  const { account } = useAccount();
+  const approved = account?.reseller?.status === 'active' || Boolean(account?.permissions.includes('admin.access'));
+  return <ProductDetail id={id} approved={approved} />;
+}
+
+function PortalRoute({ role }: { role: Role }) {
+  const { pathname } = useLocation();
+  const section = pathname.split('/').filter(Boolean)[1] ?? '';
+  return (
+    <PreviewProvider>
+      <Portal role={role} section={section} />
+    </PreviewProvider>
+  );
 }
 
 export function App() {
   return (
     <>
-    <AccountCache />
-    <Routes>
-      <Route element={<SiteShell />}>
-        <Route index element={<HomePage />} />
-        <Route path="catalog" element={<CatalogPage />} />
-        <Route path="catalog/product/:slug" element={<ProductPage />} />
-        <Route path="catalog/:categorySlug" element={<CatalogPage />} />
-        <Route path="how-it-works" element={<HowItWorksPage />} />
+      <AccountCache />
+      <Routes>
+        <Route index element={<Home />} />
+        <Route path="products" element={<PublicCatalogue category="All products" />} />
+        <Route path="products/:id" element={<ProductRoute />} />
+        <Route path="how-it-works" element={<InfoPage page="how-it-works" />} />
+        <Route path="services" element={<InfoPage page="services" />} />
         <Route path="about" element={<InfoPage page="about" />} />
         <Route path="contact" element={<InfoPage page="contact" />} />
+        <Route path="faq" element={<InfoPage page="faq" />} />
         <Route path="terms" element={<InfoPage page="terms" />} />
         <Route path="privacy" element={<InfoPage page="privacy" />} />
-        <Route path="sign-in" element={<SignInPage />} />
-        <Route path="login" element={<SignInPage />} />
-        <Route path="register" element={<RegisterPage />} />
-      </Route>
-      <Route
-        element={
-          <RequireSession>
-            <DeskShell />
-          </RequireSession>
-        }
-      >
-        <Route path="app" element={<ResellerDeskPage />} />
-        <Route path="app/orders" element={<ResellerOrdersPage />} />
-        <Route path="notices" element={<NoticesPage />} />
-        <Route path="app/statement" element={<StatementPage />} />
-        <Route path="app/fulfillment" element={<FulfillmentPage />} />
-        <Route path="app/fulfillment/:id/parcel" element={<ParcelPage />} />
-        <Route path="admin" element={<AdminDeskPage />} />
-        <Route path="admin/catalog" element={<AdminCatalogPage />} />
-        <Route path="admin/stock" element={<AdminStockPage />} />
-        <Route path="admin/reports" element={<AdminReportsPage />} />
-        <Route path="admin/activity" element={<ActivityPage />} />
-        <Route path="admin/adjustments" element={<AdminAdjustmentsPage />} />
-        <Route path="admin/delivery" element={<AdminDeliveryPage />} />
-        <Route path="warehouse" element={<WarehouseDeskPage />} />
-        <Route path="warehouse/stock" element={<AdminStockPage />} />
-        <Route path="warehouse/reports" element={<WarehouseReportsPage />} />
-        <Route path="warehouse/queue" element={<WarehouseQueuePage />} />
-        <Route path="warehouse/tracking" element={<WarehouseTrackingPage />} />
-      </Route>
-    </Routes>
+        <Route path="register" element={<AccountPage type="register" />} />
+        <Route path="login" element={<AccountPage type="login" />} />
+        <Route path="forgot-password" element={<AccountPage type="forgot-password" />} />
+        <Route path="sign-in" element={<Navigate to="/login" replace />} />
+        <Route path="catalog" element={<Navigate to="/products" replace />} />
+        <Route path="catalog/:slug" element={<Navigate to="/products" replace />} />
+        <Route path="app/*" element={<Navigate to="/reseller" replace />} />
+        <Route path="reseller" element={<RequireSession><PortalRoute role="reseller" /></RequireSession>} />
+        <Route path="reseller/*" element={<RequireSession><PortalRoute role="reseller" /></RequireSession>} />
+        <Route path="admin" element={<RequireSession><PortalRoute role="admin" /></RequireSession>} />
+        <Route path="admin/*" element={<RequireSession><PortalRoute role="admin" /></RequireSession>} />
+        <Route path="warehouse" element={<RequireSession><PortalRoute role="warehouse" /></RequireSession>} />
+        <Route path="warehouse/*" element={<RequireSession><PortalRoute role="warehouse" /></RequireSession>} />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
     </>
   );
 }
