@@ -154,7 +154,7 @@ export function CatalogPage() {
         </div>
         {products.isError ? <p className="mt-8 text-clay">The catalog could not be loaded.</p> : null}
         {products.data && products.data.data.length === 0 ? <p className="mt-8 text-ink/70">No products match these filters.</p> : null}
-        <div className="mt-6 grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 lg:grid-cols-4">
+        <div className="mt-6 grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 lg:grid-cols-5">
           {products.isLoading && !products.data
             ? Array.from({ length: 8 }, (_, index) => <ProductSkeleton key={index} />)
             : (products.data?.data ?? []).map((product) => <ProductCard key={product.id} product={product} />)}

@@ -14,6 +14,7 @@ export type ShopCard = {
   inStock: boolean;
   imagePath: string | null;
   availableQuantity?: number;
+  href?: string;
 };
 
 export function ProductSkeleton() {
@@ -39,7 +40,7 @@ export function ProductCard({ product }: { product: ShopCard }) {
 
   return (
     <Link
-      to={`/catalog/product/${product.slug}`}
+      to={product.href ?? `/catalog/product/${product.slug}`}
       className="block min-w-0"
     >
       <div className="aspect-[2/3] overflow-hidden rounded-[6px] bg-[#edf2f2]">

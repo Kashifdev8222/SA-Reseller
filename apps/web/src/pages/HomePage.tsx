@@ -7,8 +7,57 @@ import { defaultCatalogKey, fetchDefaultCatalog } from '../lib/catalog';
 
 type Named = { id: string; name: string; slug: string };
 
-const PER_ROW = 3;
+const PER_ROW = 5;
 const LEAD_ROWS = 3;
+const photos = [
+  '/catalog/steel-kettle.jpg',
+  '/catalog/table-lamp.jpg',
+  '/catalog/cotton-towels.jpg',
+  '/catalog/studio-headphones.jpg',
+  '/catalog/glass-carafe.jpg',
+  '/catalog/stoneware-mug.jpg',
+  '/catalog/wool-throw.jpg',
+  '/catalog/cotton-tote.jpg',
+  '/catalog/cedar-candle.jpg',
+  '/catalog/linen-notebook.jpg',
+];
+const standIns = [
+  ['Oak tray', 'Home', 'home', 'Harbour & Co', 2400],
+  ['Ceramic bowl', 'Kitchen', 'kitchen', 'Northloom', 1800],
+  ['Linen cushion', 'Textiles', 'textiles', 'Harbour & Co', 3200],
+  ['Desk clock', 'Home', 'home', 'Northloom', 2800],
+  ['Glass tumbler', 'Kitchen', 'kitchen', 'Harbour & Co', 1200],
+  ['Wool cushion', 'Textiles', 'textiles', 'Northloom', 3600],
+  ['Cotton napkin', 'Textiles', 'textiles', 'Harbour & Co', 900],
+  ['Brass hook', 'Home', 'home', 'Northloom', 800],
+  ['Stone dish', 'Kitchen', 'kitchen', 'Harbour & Co', 1600],
+  ['Paper shade', 'Home', 'home', 'Northloom', 2200],
+  ['Cedar diffuser', 'Home fragrance', 'home-fragrance', 'Northloom', 2600],
+  ['Ink pen set', 'Stationery', 'stationery', 'Harbour & Co', 1400],
+  ['Kitchen board', 'Kitchen', 'kitchen', 'Northloom', 2100],
+  ['Tea towel', 'Textiles', 'textiles', 'Harbour & Co', 1100],
+  ['Linen apron', 'Textiles', 'textiles', 'Northloom', 2900],
+  ['Candle holder', 'Home fragrance', 'home-fragrance', 'Harbour & Co', 1900],
+  ['Notebook set', 'Stationery', 'stationery', 'Northloom', 1500],
+  ['Throw pillow', 'Textiles', 'textiles', 'Harbour & Co', 3400],
+  ['Storage box', 'Home', 'home', 'Northloom', 2700],
+  ['Serving board', 'Kitchen', 'kitchen', 'Harbour & Co', 2300],
+] as const;
+
+function standInCards(): ShopCard[] {
+  return standIns.map(([name, categoryName, categorySlug, brandName, price], index) => ({
+    id: `stand-in-${index}`,
+    name,
+    slug: 'catalog',
+    href: '/catalog',
+    brandName,
+    categoryName,
+    categorySlug,
+    suggestedRetailMinor: price,
+    inStock: true,
+    imagePath: photos[index % photos.length],
+  }));
+}
 
 export function HomePage() {
   const products = useQuery({ queryKey: defaultCatalogKey, queryFn: fetchDefaultCatalog });
@@ -21,7 +70,7 @@ export function HomePage() {
     queryFn: () => apiFetch<{ data: Named[] }>('/catalog/brands'),
   });
   const [extraRows, setExtraRows] = useState(0);
-  const listed = products.data?.data ?? [];
+  const listed = products.data ? [...products.data.data, ...standInCards()] : [];
   const lead = listed.slice(0, LEAD_ROWS * PER_ROW);
   const tailStart = LEAD_ROWS * PER_ROW;
   const tailEnd = tailStart + PER_ROW * (1 + extraRows * 2);
@@ -50,7 +99,7 @@ export function HomePage() {
 
       <section className="mx-auto max-w-7xl px-4 py-8 sm:px-6">
         {products.isError ? <p className="text-sm text-clay">The catalog could not be loaded.</p> : null}
-        <div className="grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3">
+        <div className="grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 lg:grid-cols-5">
           {products.isLoading
             ? Array.from({ length: LEAD_ROWS * PER_ROW }, (_, index) => <ProductSkeleton key={index} />)
             : lead.map((product) => <ProductCard key={product.id} product={product} />)}
@@ -64,7 +113,7 @@ export function HomePage() {
 
       {tail.length > 0 ? (
         <section className="mx-auto max-w-7xl px-4 pt-8 sm:px-6">
-          <div className="grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3">
+          <div className="grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 lg:grid-cols-5">
             {tail.map((product) => (
               <ProductCard key={product.id} product={product} />
             ))}
