@@ -32,6 +32,7 @@ import {
 import type { LucideIcon } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "./button";
+import { PasswordInput } from "./password-field";
 import {
   nav,
   products,
@@ -1644,7 +1645,7 @@ function StaffDesk() {
                             .finally(() => setBusy(false));
                         }}
                       >
-                        <input name="password" type="password" minLength={8} required placeholder="New password" autoComplete="new-password" />
+                        <PasswordInput name="password" minLength={8} required placeholder="New password" autoComplete="new-password" />
                         <Button type="submit" size="sm" variant="outline" disabled={busy}>
                           Save
                         </Button>
@@ -1710,7 +1711,7 @@ function StaffDesk() {
               </div>
               <div className="field">
                 <label>Password</label>
-                <input name="password" type="password" minLength={8} required autoComplete="new-password" />
+                <PasswordInput name="password" minLength={8} required autoComplete="new-password" />
               </div>
               <div className="field">
                 <label>Role</label>

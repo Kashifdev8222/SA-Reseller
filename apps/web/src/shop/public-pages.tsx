@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "./button";
+import { PasswordInput } from "./password-field";
 import { ApiError, apiFetch } from "../lib/api";
 import { money } from "./platform";
 import { fetchMe, homeFor } from "./account";
@@ -341,29 +342,30 @@ export function AccountPage({ type }: { type: "register" | "login" | "forgot-pas
               ).map((f) => (
                 <div className={`field ${f === "Business address" ? "form-full" : ""}`} key={f}>
                   <label>{f}</label>
-                  <input
-                    aria-label={f}
-                    name={
-                      f === "Full name"
-                        ? "fullName"
-                        : f === "Business name"
-                          ? "businessName"
-                          : f.toLowerCase().includes("email")
-                            ? "email"
-                            : f === "Password"
-                              ? "password"
+                  {f === "Password" ? (
+                    <PasswordInput
+                      aria-label={f}
+                      name="password"
+                      required
+                      minLength={8}
+                      autoComplete={register ? "new-password" : "current-password"}
+                    />
+                  ) : (
+                    <input
+                      aria-label={f}
+                      name={
+                        f === "Full name"
+                          ? "fullName"
+                          : f === "Business name"
+                            ? "businessName"
+                            : f.toLowerCase().includes("email")
+                              ? "email"
                               : f
-                    }
-                    type={
-                      f === "Password"
-                        ? "password"
-                        : f.toLowerCase().includes("email")
-                          ? "email"
-                          : "text"
-                    }
-                    required={!f.includes("optional")}
-                    minLength={f === "Password" ? 8 : undefined}
-                  />
+                      }
+                      type={f.toLowerCase().includes("email") ? "email" : "text"}
+                      required={!f.includes("optional")}
+                    />
+                  )}
                 </div>
               ))}
             </div>
@@ -466,11 +468,11 @@ export function SetPasswordPage() {
           >
             <div className="field">
               <label>New password</label>
-              <input name="password" type="password" minLength={8} required autoComplete="new-password" />
+              <PasswordInput name="password" minLength={8} required autoComplete="new-password" />
             </div>
             <div className="field">
               <label>Confirm password</label>
-              <input name="confirm" type="password" minLength={8} required autoComplete="new-password" />
+              <PasswordInput name="confirm" minLength={8} required autoComplete="new-password" />
             </div>
             {error ? <p className="form-note">{error}</p> : null}
             <Button className="mt-5" disabled={busy}>
