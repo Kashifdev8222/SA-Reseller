@@ -84,7 +84,7 @@ Staff accounts are created by an administrator with a password. No invitation em
 | PATCH | `/admin/staff/:id/password` | `identity.staff.manage` |
 | PATCH | `/admin/users/:id/roles` | `identity.staff.manage` |
 | PATCH | `/admin/users/:id/status` | `identity.staff.manage` |
-| GET | `/admin/resellers` | `identity.reseller.review` |
+| GET, POST | `/admin/resellers` | `identity.reseller.review` |
 | POST | `/admin/resellers/:id/approve` | `identity.reseller.review` |
 | POST | `/admin/resellers/:id/reject` | `identity.reseller.review` |
 | POST | `/admin/resellers/:id/suspend` | `identity.reseller.review` |

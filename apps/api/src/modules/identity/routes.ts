@@ -1,5 +1,6 @@
 import {
   addressSchema,
+  adminResellerSchema,
   pageQuerySchema,
   patchMeSchema,
   resellerProfileSchema,
@@ -360,7 +361,7 @@ export function identityRouter(env: ApiEnv, resolveActor?: AuthResolver) {
       const { data, error, count } = await supabase
         .from('reseller_profiles')
         .select(
-          'id, status, business_name, contact_name, phone, brand_name, branding_details, profiles!reseller_profiles_profile_id_fkey(email, full_name)',
+          'id, status, business_name, contact_name, phone, brand_name, branding_details, created_at, profiles!reseller_profiles_profile_id_fkey(email, full_name)',
           { count: 'exact' },
         )
         .order('created_at', { ascending: false })
@@ -379,12 +380,75 @@ export function identityRouter(env: ApiEnv, resolveActor?: AuthResolver) {
             brandingDetails: row.branding_details,
             email: profile?.email ?? '',
             fullName: profile?.full_name ?? '',
+            createdAt: row.created_at,
           };
         }),
         page: query.page,
         limit: query.limit,
         total: count ?? 0,
       });
+    }),
+  );
+
+  router.post(
+    '/admin/resellers',
+    auth,
+    requirePermission('identity.reseller.review'),
+    asyncRoute(async (req, res) => {
+      const body = adminResellerSchema.parse(req.body);
+      const actor = actorOf(res);
+      const supabase = getServiceClient(env);
+      const approval = body.approve
+        ? { status: 'active' as const, approved_at: new Date().toISOString(), approved_by: actor.profileId }
+        : { status: 'pending' as const };
+      const created = await supabase.auth.admin.createUser({
+        email: body.email,
+        password: body.password,
+        email_confirm: true,
+        user_metadata: {
+          account_type: 'reseller',
+          full_name: body.fullName,
+          business_name: body.businessName,
+        },
+      });
+      if (created.error || !created.data.user) {
+        const duplicate = /already|registered|exists/i.test(created.error?.message ?? '');
+        throw new AppError(
+          409,
+          'CONFLICT',
+          duplicate ? 'That email already has an account' : (created.error?.message ?? 'The reseller could not be created'),
+        );
+      }
+      const userId = created.data.user.id;
+      const existing = await supabase.from('reseller_profiles').select('id').eq('profile_id', userId).maybeSingle();
+      let resellerId = existing.data?.id as string | undefined;
+      if (!resellerId) {
+        const inserted = await supabase
+          .from('reseller_profiles')
+          .insert({
+            profile_id: userId,
+            business_name: body.businessName,
+            contact_name: body.fullName,
+            phone: emptyToNull(body.phone),
+            ...approval,
+          })
+          .select('id')
+          .single();
+        if (inserted.error || !inserted.data) throw new AppError(409, 'CONFLICT', 'The reseller profile could not be created');
+        resellerId = inserted.data.id;
+      } else {
+        const updated = await supabase
+          .from('reseller_profiles')
+          .update({
+            business_name: body.businessName,
+            contact_name: body.fullName,
+            phone: emptyToNull(body.phone),
+            ...approval,
+          })
+          .eq('id', resellerId);
+        if (updated.error) throw new AppError(409, 'CONFLICT', 'The reseller profile could not be saved');
+      }
+      res.status(201).json({ data: { id: resellerId, email: body.email, status: body.approve ? 'active' : 'pending' } });
     }),
   );
 

@@ -64,6 +64,15 @@ export const resellerProfileSchema = z.object({
   brandingDetails: z.string().trim().nullable().optional(),
 });
 
+export const adminResellerSchema = z.object({
+  fullName: z.string().trim().min(1),
+  businessName: z.string().trim().min(1),
+  email: z.string().trim().email(),
+  password: z.string().min(8, 'Use at least 8 characters'),
+  phone: z.string().trim().nullable().optional(),
+  approve: z.boolean().default(true),
+});
+
 export const registerFormSchema = z.object({
   fullName: z.string().trim().min(1, 'Enter your name'),
   businessName: z.string().trim().min(1, 'Enter the business name'),

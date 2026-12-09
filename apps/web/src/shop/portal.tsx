@@ -263,13 +263,11 @@ export function Portal({ role, section = "" }: { role: Role; section?: string })
                   </PageLink>
                 </>
               )}
-              {role === "admin" && (
-                <>
-                  <PageLink to="/admin/add-product">
-                    <Plus />
-                    Add product
-                  </PageLink>
-                </>
+              {role === "admin" && section === "products" && (
+                <PageLink to="/admin/add-product">
+                  <Plus />
+                  Add product
+                </PageLink>
               )}
               {role === "warehouse" && (
                 <PageLink to="/warehouse/fulfilment">
@@ -297,7 +295,7 @@ export function Portal({ role, section = "" }: { role: Role; section?: string })
             <PortalContent role={role} section={section} />
           )}
           <div className="portal-bottom-note">
-            RA Reseller · Sample data workspace · No real business operations are performed.
+            RA Reseller · United Kingdom · Amounts in pounds.
           </div>
         </main>
       </div>
@@ -808,7 +806,7 @@ function Inventory({ role, compact = false }: { role: Role; compact?: boolean })
           b: row.available,
           c: row.reserved,
           d: row.allocated,
-          e: role === "warehouse" ? row.warehouseName : row.available,
+          e: row.warehouseName,
           status: row.available <= 0 ? "Out of stock" : row.available < 5 ? "Low stock" : "Available",
         }));
   const visible = stockRows
@@ -833,11 +831,11 @@ function Inventory({ role, compact = false }: { role: Role; compact?: boolean })
             <thead>
               <tr>
                 <th>Product / SKU</th>
-                <th>{role === "reseller" ? "Purchased" : "Warehouse"}</th>
+                <th>{role === "reseller" ? "Purchased" : "On hand"}</th>
                 <th>{role === "reseller" ? "Allocated" : "Available"}</th>
                 <th>{role === "reseller" ? "Committed" : "Reserved"}</th>
                 <th>{role === "reseller" ? "Fulfilled" : "Allocated"}</th>
-                <th>{role === "warehouse" ? "Location" : "Remaining"}</th>
+                <th>{role === "reseller" ? "Remaining" : "Warehouse"}</th>
                 <th>Status</th>
               </tr>
             </thead>
@@ -885,14 +883,25 @@ function Inventory({ role, compact = false }: { role: Role; compact?: boolean })
 function StockAdjustment({ rows, onDone }: { rows: BalanceRow[]; onDone: () => void }) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [balanceId, setBalanceId] = useState("");
+  const selected = rows.find((row) => row.id === balanceId);
   return (
     <form
       onSubmit={(event) => {
         event.preventDefault();
-        const form = new FormData(event.currentTarget);
-        const selected = rows.find((row) => row.id === String(form.get("balanceId") ?? ""));
         if (!selected?.variantId) {
           setError("Choose a stock line.");
+          return;
+        }
+        const form = new FormData(event.currentTarget);
+        const nextQuantity = Number(form.get("quantity"));
+        const quantityDelta = nextQuantity - selected.onHand;
+        if (!Number.isInteger(nextQuantity) || nextQuantity < 0) {
+          setError("Enter a whole quantity of zero or more.");
+          return;
+        }
+        if (quantityDelta === 0) {
+          setError("The quantity is already that number.");
           return;
         }
         setBusy(true);
@@ -903,7 +912,7 @@ function StockAdjustment({ rows, onDone }: { rows: BalanceRow[]; onDone: () => v
           body: JSON.stringify({
             warehouseId: selected.warehouseId,
             variantId: selected.variantId,
-            quantityDelta: Number(form.get("quantityDelta")),
+            quantityDelta,
             reason: String(form.get("reason") ?? ""),
           }),
         })
@@ -917,7 +926,7 @@ function StockAdjustment({ rows, onDone }: { rows: BalanceRow[]; onDone: () => v
     >
       <div className="field">
         <label>Stock line</label>
-        <select name="balanceId" required defaultValue="">
+        <select name="balanceId" required value={balanceId} onChange={(event) => setBalanceId(event.target.value)}>
           <option value="" disabled>
             Choose a product
           </option>
@@ -928,16 +937,36 @@ function StockAdjustment({ rows, onDone }: { rows: BalanceRow[]; onDone: () => v
           ))}
         </select>
       </div>
+      {selected ? (
+        <div className="stock-now">
+          <span>On hand <strong>{selected.onHand}</strong></span>
+          <span>Reserved <strong>{selected.reserved}</strong></span>
+          <span>Allocated <strong>{selected.allocated}</strong></span>
+          <span>Available <strong>{selected.available}</strong></span>
+        </div>
+      ) : (
+        <p className="form-note">Choose a product to load the quantity already in the warehouse.</p>
+      )}
       <div className="field">
-        <label>Quantity change</label>
-        <input name="quantityDelta" type="number" required aria-label="Quantity change" placeholder="Use a minus for a reduction" />
+        <label>New quantity on hand</label>
+        <input
+          key={selected?.id ?? "none"}
+          name="quantity"
+          type="number"
+          min="0"
+          step="1"
+          required
+          disabled={!selected}
+          defaultValue={selected?.onHand ?? ""}
+          aria-label="New quantity on hand"
+        />
       </div>
       <div className="field">
         <label>Reason</label>
         <textarea name="reason" required aria-label="Reason" />
       </div>
       {error ? <p className="form-note">{error}</p> : null}
-      <Button disabled={busy}>{busy ? "Saving…" : "Save adjustment"}</Button>
+      <Button disabled={busy || !selected}>{busy ? "Saving…" : "Save adjustment"}</Button>
     </form>
   );
 }
@@ -1320,13 +1349,17 @@ function Resellers() {
   const queryClient = useQueryClient();
   const resellers = useRecords<ResellerRow[]>("/admin/resellers?limit=100");
   const [selected, setSelected] = useState<string | null>(null);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
   const rows = resellers.data ?? [];
   const current = rows.find((row) => row.id === selected);
   const pending = rows.filter((row) => row.status === "pending").length;
-  const review = (id: string, action: "approve" | "reject") => {
+  const review = (id: string, action: "approve" | "reject" | "suspend") => {
     void apiFetch(`/admin/resellers/${id}/${action}`, { method: "POST" })
       .then(() => {
-        toast.success(action === "approve" ? "Reseller approved." : "Reseller declined.");
+        toast.success(
+          action === "approve" ? "Reseller approved." : action === "suspend" ? "Reseller suspended." : "Reseller declined.",
+        );
         void queryClient.invalidateQueries({ queryKey: ["records", "/admin/resellers?limit=100"] });
         setSelected(null);
       })
@@ -1363,7 +1396,7 @@ function Resellers() {
                       <small>{row.email}</small>
                     </td>
                     <td>{row.contactName}</td>
-                    <td>United Kingdom</td>
+                    <td>{ukDate(row.createdAt) || "—"}</td>
                     <td>
                       <Status status={titleStatus(row.status)} />
                     </td>
@@ -1388,16 +1421,89 @@ function Resellers() {
             Status: {titleStatus(current.status)}
           </p>
           <div className="quick-actions">
-            <Button onClick={() => review(current.id, "approve")}>
-              <Check />
-              Approve
-            </Button>
-            <Button variant="outline" onClick={() => review(current.id, "reject")}>
-              Decline
-            </Button>
+            {current.status !== "active" ? (
+              <Button onClick={() => review(current.id, "approve")}>
+                <Check />
+                Approve
+              </Button>
+            ) : null}
+            {current.status === "pending" ? (
+              <Button variant="outline" onClick={() => review(current.id, "reject")}>
+                Decline
+              </Button>
+            ) : null}
+            {current.status === "active" ? (
+              <Button variant="outline" onClick={() => review(current.id, "suspend")}>
+                Suspend
+              </Button>
+            ) : null}
           </div>
         </Modal>
       )}
+      <section className="panel">
+        <div className="panel-head">
+          <h3>Add a reseller</h3>
+        </div>
+        <div className="panel-body">
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              const formEl = event.currentTarget;
+              const form = new FormData(formEl);
+              setBusy(true);
+              setError("");
+              void apiFetch("/admin/resellers", {
+                method: "POST",
+                body: JSON.stringify({
+                  fullName: String(form.get("fullName") ?? ""),
+                  businessName: String(form.get("businessName") ?? ""),
+                  email: String(form.get("email") ?? ""),
+                  password: String(form.get("password") ?? ""),
+                  phone: String(form.get("phone") ?? "") || null,
+                  approve: form.get("approve") === "on",
+                }),
+              })
+                .then(() => {
+                  toast.success("Reseller account created. They can sign in with this password.");
+                  formEl.reset();
+                  void queryClient.invalidateQueries({ queryKey: ["records", "/admin/resellers?limit=100"] });
+                })
+                .catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "That did not work."))
+                .finally(() => setBusy(false));
+            }}
+          >
+            <div className="form-grid">
+              <div className="field">
+                <label>Contact name</label>
+                <input name="fullName" required />
+              </div>
+              <div className="field">
+                <label>Business name</label>
+                <input name="businessName" required />
+              </div>
+              <div className="field">
+                <label>Email</label>
+                <input name="email" type="email" required />
+              </div>
+              <div className="field">
+                <label>Password</label>
+                <PasswordInput name="password" minLength={8} required autoComplete="new-password" />
+              </div>
+              <div className="field">
+                <label>Phone</label>
+                <input name="phone" />
+              </div>
+              <label className="check-field">
+                <input name="approve" type="checkbox" defaultChecked />
+                Approve now so they can trade
+              </label>
+            </div>
+            <p className="form-note">No invitation email is sent. They sign in with this email and password.</p>
+            {error ? <p className="form-note">{error}</p> : null}
+            <Button disabled={busy}>{busy ? "Saving…" : "Create reseller"}</Button>
+          </form>
+        </div>
+      </section>
     </>
   );
 }
@@ -2031,6 +2137,9 @@ function ProductManagement() {
   const [status, setStatus] = useState("all");
   const [edit, setEdit] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [confirmRow, setConfirmRow] = useState<string | null>(null);
+  const [confirmBulk, setConfirmBulk] = useState(false);
   const [tab, setTab] = useState("Products");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -2060,6 +2169,38 @@ function ProductManagement() {
         refreshCatalog();
         setEdit(null);
         setConfirmDelete(false);
+        setSelectedIds((current) => current.filter((id) => id !== item.id));
+        setConfirmRow(null);
+      })
+      .catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "That did not work."))
+      .finally(() => setBusy(false));
+  };
+  const removeSelected = () => {
+    const targets = rows.filter((item) => selectedIds.includes(item.id));
+    if (targets.length === 0) return;
+    setBusy(true);
+    setError("");
+    const run = async () => {
+      let removed = 0;
+      let archived = 0;
+      for (const item of targets) {
+        const result = await apiFetch<{ data: { removed: boolean } }>(`/admin/products/${item.id}`, { method: "DELETE" });
+        if (result.data.removed) removed += 1;
+        else archived += 1;
+      }
+      return { removed, archived };
+    };
+    run()
+      .then(({ removed, archived }) => {
+        const parts = [
+          removed ? `${removed} deleted` : "",
+          archived ? `${archived} archived because they are on past orders` : "",
+        ].filter(Boolean);
+        toast.success(parts.join(". ") + ".");
+        refreshCatalog();
+        setSelectedIds([]);
+        setConfirmBulk(false);
+        setEdit(null);
       })
       .catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "That did not work."))
       .finally(() => setBusy(false));
@@ -2081,10 +2222,17 @@ function ProductManagement() {
       <div className="panel">
         <div className="table-toolbar">
           <SearchField value={query} onChange={setQuery} placeholder="Search products or SKU…" />
-          <PageLink to="/admin/add-product">
-            <Plus />
-            Add product
-          </PageLink>
+          {tab === "Products" && selectedIds.length > 0 ? (
+            confirmBulk ? (
+              <Button disabled={busy} onClick={removeSelected}>
+                {busy ? "Deleting…" : `Confirm delete (${selectedIds.length})`}
+              </Button>
+            ) : (
+              <Button variant="outline" onClick={() => setConfirmBulk(true)}>
+                Delete selected ({selectedIds.length})
+              </Button>
+            )
+          ) : null}
         </div>
         {tab === "Products" ? (
           <>
@@ -2104,6 +2252,20 @@ function ProductManagement() {
               <table className="data-table">
                 <thead>
                   <tr>
+                    <th>
+                      <input
+                        type="checkbox"
+                        aria-label="Select all products"
+                        checked={visible.length > 0 && visible.every((item) => selectedIds.includes(item.id))}
+                        onChange={(event) => {
+                          const ids = visible.map((item) => item.id);
+                          setSelectedIds((current) =>
+                            event.target.checked ? [...new Set([...current, ...ids])] : current.filter((id) => !ids.includes(id)),
+                          );
+                          setConfirmBulk(false);
+                        }}
+                      />
+                    </th>
                     <th>Product</th>
                     <th>Wholesale</th>
                     <th>Suggested retail</th>
@@ -2115,11 +2277,24 @@ function ProductManagement() {
                 <tbody>
                   {visible.length === 0 ? (
                     <tr>
-                      <td colSpan={6}>{products.isLoading ? "Loading…" : "No products in this list."}</td>
+                      <td colSpan={7}>{products.isLoading ? "Loading…" : "No products in this list."}</td>
                     </tr>
                   ) : (
                     visible.map((item) => (
                       <tr key={item.id}>
+                        <td>
+                          <input
+                            type="checkbox"
+                            aria-label={`Select ${item.name}`}
+                            checked={selectedIds.includes(item.id)}
+                            onChange={(event) => {
+                              setSelectedIds((current) =>
+                                event.target.checked ? [...current, item.id] : current.filter((id) => id !== item.id),
+                              );
+                              setConfirmBulk(false);
+                            }}
+                          />
+                        </td>
                         <td>
                           <div className="product-cell">
                             {item.imagePath ? <img src={item.imagePath} alt="" /> : <span className="product-photo-fallback" />}
@@ -2138,7 +2313,7 @@ function ProductManagement() {
                         <td>
                           <Status status={titleStatus(item.status)} />
                         </td>
-                        <td>
+                        <td className="row-actions">
                           <Button
                             variant="outline"
                             size="sm"
@@ -2149,6 +2324,20 @@ function ProductManagement() {
                             }}
                           >
                             Edit
+                          </Button>
+                          <Button
+                            variant={confirmRow === item.id ? "default" : "ghost"}
+                            size="sm"
+                            disabled={busy}
+                            onClick={() => {
+                              if (confirmRow !== item.id) {
+                                setConfirmRow(item.id);
+                                return;
+                              }
+                              removeProduct(item);
+                            }}
+                          >
+                            {confirmRow === item.id ? "Confirm" : "Delete"}
                           </Button>
                         </td>
                       </tr>

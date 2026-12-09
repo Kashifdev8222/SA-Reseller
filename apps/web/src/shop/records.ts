@@ -64,6 +64,7 @@ export type ResellerRow = {
   businessName: string;
   contactName: string;
   email: string;
+  createdAt?: string;
 };
 
 export type BalanceRow = {

@@ -1390,6 +1390,24 @@ input[type="radio"] {
 .catalog-filters {
   padding: 0 18px;
 }
+.row-actions {
+  display: flex;
+  gap: 6px;
+  justify-content: flex-end;
+}
+.stock-now {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px 16px;
+  margin: 4px 0 16px;
+  padding: 12px;
+  border-radius: 6px;
+  background: var(--secondary);
+  font-size: 12px;
+}
+.stock-now strong {
+  margin-left: 6px;
+}
 .catalog-name-row {
   display: flex;
   align-items: center;
