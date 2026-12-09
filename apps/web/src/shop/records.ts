@@ -35,6 +35,8 @@ export type ReservationRow = {
   grossMinor: number;
   sku: string;
   productName: string;
+  productSlug?: string;
+  imagePath?: string | null;
 };
 
 export type PurchaseRow = {

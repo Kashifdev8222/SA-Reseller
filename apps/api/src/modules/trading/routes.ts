@@ -31,7 +31,7 @@ export function tradingRouter(env: ApiEnv, resolveActor?: AuthResolver) {
       let request = supabase
         .from('reservations')
         .select(
-          'id, status, expires_at, created_at, reseller_profile_id, reservation_items(variant_id, quantity, wholesale_price_minor, gross_amount_minor, status, product_variants(id, sku, name, products(name, slug)))',
+          'id, status, expires_at, created_at, reseller_profile_id, reservation_items(variant_id, quantity, wholesale_price_minor, gross_amount_minor, status, product_variants(id, sku, name, products(name, slug, product_images(storage_path, is_primary))))',
         )
         .order('created_at', { ascending: false });
       if (!actor.permissions.includes('admin.access')) {
@@ -214,7 +214,17 @@ function presentReservation(row: {
   const variant = firstOf(
     item?.product_variants as { id?: string; sku: string; products: unknown } | { id?: string; sku: string; products: unknown }[] | null,
   );
-  const product = variant ? firstOf(variant.products as { name: string; slug: string } | { name: string; slug: string }[] | null) : null;
+  const product = variant
+    ? firstOf(
+        variant.products as
+          | { name: string; slug: string; product_images?: { storage_path: string; is_primary: boolean }[] }
+          | { name: string; slug: string; product_images?: { storage_path: string; is_primary: boolean }[] }[]
+          | null,
+      )
+    : null;
+  const rawImages = product?.product_images;
+  const images = !rawImages ? [] : Array.isArray(rawImages) ? rawImages : [rawImages];
+  const image = images.find((entry) => entry.is_primary) ?? images[0] ?? null;
   return {
     id: row.id,
     status: row.status,
@@ -227,6 +237,7 @@ function presentReservation(row: {
     sku: variant?.sku ?? '',
     productName: product?.name ?? '',
     productSlug: product?.slug ?? '',
+    imagePath: image?.storage_path ?? null,
   };
 }
 

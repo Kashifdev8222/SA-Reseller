@@ -55,7 +55,18 @@ const faqs = [
     "Return eligibility, inspection, restocking and refund rules will be published once approved by the business.",
   ],
 ];
-export function ProductDetail({ id, approved = false }: { id: string; approved?: boolean }) {
+function ProductFrame({ embedded, children }: { embedded: boolean; children: React.ReactNode }) {
+  return embedded ? <div className="portal-product">{children}</div> : <PublicShell>{children}</PublicShell>;
+}
+export function ProductDetail({
+  id,
+  approved = false,
+  embedded = false,
+}: {
+  id: string;
+  approved?: boolean;
+  embedded?: boolean;
+}) {
   const { products, settled } = useLiveCatalog();
   const product = products.find((p) => p.id === id);
   const [variant, setVariant] = useState("Standard");
@@ -64,26 +75,34 @@ export function ProductDetail({ id, approved = false }: { id: string; approved?:
   const [busy, setBusy] = useState(false);
   if (!product && !settled)
     return (
-      <PublicShell>
+      <ProductFrame embedded={embedded}>
         <div className="container public-content">
           <h1>Loading the product…</h1>
         </div>
-      </PublicShell>
+      </ProductFrame>
     );
   if (!product)
     return (
-      <PublicShell>
+      <ProductFrame embedded={embedded}>
         <div className="container public-content">
-          <Crumb label="Product unavailable" />
+          {embedded ? null : <Crumb label="Product unavailable" />}
           <h1>Product not found</h1>
-          <PageLink to="/products">Back to products</PageLink>
+          <PageLink to={embedded ? "/reseller/catalogue" : "/products"}>Back to products</PageLink>
         </div>
-      </PublicShell>
+      </ProductFrame>
     );
   return (
-    <PublicShell>
-      <main className="container">
-        <Crumb label={product.name} />
+    <ProductFrame embedded={embedded}>
+      <main className={embedded ? "" : "container"}>
+        {embedded ? (
+          <div className="crumb">
+            <Link to="/reseller/catalogue">Product catalogue</Link>
+            <span className="crumb-sep">/</span>
+            <span>{product.name}</span>
+          </div>
+        ) : (
+          <Crumb label={product.name} />
+        )}
         <div className="detail-grid">
           <div>
             <ProductImage product={product} className="detail-image" />
@@ -227,7 +246,7 @@ export function ProductDetail({ id, approved = false }: { id: string; approved?:
           </div>
         </div>
       </main>
-    </PublicShell>
+    </ProductFrame>
   );
 }
 export function AccountPage({ type }: { type: "register" | "login" | "forgot-password" }) {

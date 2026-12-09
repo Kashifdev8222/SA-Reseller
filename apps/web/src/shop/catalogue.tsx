@@ -130,7 +130,7 @@ export function Catalogue({
                     <td>{money(p.retail)}</td>
                     <td>{p.stock}</td>
                     <td>
-                      <PageLink to={`/products/${p.id}`} variant="ghost">
+                      <PageLink to={approved ? `/reseller/product/${p.id}` : `/products/${p.id}`} variant="ghost">
                         View <ArrowRight />
                       </PageLink>
                     </td>
@@ -142,7 +142,7 @@ export function Catalogue({
         ) : (
           <div className="product-grid">
             {filtered.map((p) => (
-              <ProductCard key={p.id} product={p} approved={approved} />
+              <ProductCard key={p.id} product={p} approved={approved} portal={approved} />
             ))}
           </div>
         )}

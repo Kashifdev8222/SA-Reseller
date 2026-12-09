@@ -2,10 +2,15 @@ import { useState } from "react";
 import { Link } from "./router";
 import { ArrowRight, ChevronDown, Menu, Search, ShieldCheck, Truck, X } from "lucide-react";
 import { Button } from "./button";
+import { homeFor, useAccount } from "./account";
 import { Brand, PageLink } from "./primitives";
 import { useLiveCatalog } from "./live";
 export function PublicShell({ children }: { children: React.ReactNode }) {
   const { categories } = useLiveCatalog();
+  const { account } = useAccount();
+  const portal = account ? homeFor(account) : "";
+  const portalLabel =
+    portal === "/admin" ? "Admin portal" : portal === "/warehouse" ? "Warehouse portal" : "Reseller portal";
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   return (
@@ -42,12 +47,20 @@ export function PublicShell({ children }: { children: React.ReactNode }) {
             <Link to="/about">About us</Link>
           </nav>
           <div className="header-actions">
-            <PageLink to="/login" variant="ghost">
-              Log in
-            </PageLink>
-            <PageLink to="/register">
-              Become a reseller <ArrowRight size={15} />
-            </PageLink>
+            {account ? (
+              <PageLink to={portal}>
+                {portalLabel} <ArrowRight size={15} />
+              </PageLink>
+            ) : (
+              <>
+                <PageLink to="/login" variant="ghost">
+                  Log in
+                </PageLink>
+                <PageLink to="/register">
+                  Become a reseller <ArrowRight size={15} />
+                </PageLink>
+              </>
+            )}
             <Button
               className="mobile-menu"
               variant="ghost"
@@ -61,7 +74,7 @@ export function PublicShell({ children }: { children: React.ReactNode }) {
         </div>
       </header>
       {children}
-      <section className="signup-band">
+      {account ? null : <section className="signup-band">
         <div className="container">
           <div>
             <span className="eyebrow">LET’S BUILD YOUR BUSINESS</span>
@@ -72,7 +85,7 @@ export function PublicShell({ children }: { children: React.ReactNode }) {
             Become a reseller <ArrowRight />
           </PageLink>
         </div>
-      </section>
+      </section>}
       <footer>
         <div className="container footer-grid">
           <div>
@@ -93,8 +106,14 @@ export function PublicShell({ children }: { children: React.ReactNode }) {
           </div>
           <div>
             <h4>Reseller resources</h4>
-            <Link to="/register">Become a reseller</Link>
-            <Link to="/login">Reseller login</Link>
+            {account ? (
+              <Link to={portal}>{portalLabel}</Link>
+            ) : (
+              <>
+                <Link to="/register">Become a reseller</Link>
+                <Link to="/login">Reseller login</Link>
+              </>
+            )}
             <Link to="/faq">Frequently asked questions</Link>
             <Link to="/contact">Get in touch</Link>
           </div>
@@ -133,7 +152,7 @@ export function PublicShell({ children }: { children: React.ReactNode }) {
           <div>
             <Link to="/terms">Terms & conditions</Link>
             <Link to="/privacy">Privacy policy</Link>
-            <Link to="/login">Portal access</Link>
+            <Link to={account ? portal : "/login"}>{account ? portalLabel : "Portal access"}</Link>
           </div>
         </div>
       </footer>

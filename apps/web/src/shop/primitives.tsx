@@ -46,16 +46,18 @@ export function ProductImage({
 export function ProductCard({
   product,
   approved = false,
+  portal = false,
 }: {
   product: Product;
   approved?: boolean;
+  portal?: boolean;
 }) {
   return (
     <article className="product-card">
       <Link
-        to="/products/$id"
+        to={portal ? "/reseller/product/$id" : "/products/$id"}
         params={{ id: product.id }}
-        search={approved ? { preview: true } : {}}
+        search={approved && !portal ? { preview: true } : {}}
         className="product-photo"
       >
         <ProductImage product={product} />
@@ -69,9 +71,9 @@ export function ProductCard({
       <div className="product-info">
         <span className="eyebrow">{product.category}</span>
         <Link
-          to="/products/$id"
+          to={portal ? "/reseller/product/$id" : "/products/$id"}
           params={{ id: product.id }}
-          search={approved ? { preview: true } : {}}
+          search={approved && !portal ? { preview: true } : {}}
           className="product-name"
         >
           {product.name}

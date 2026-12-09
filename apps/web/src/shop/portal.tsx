@@ -1,5 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
+import { useLocation } from "react-router-dom";
 import { Link, useNavigate } from "./router";
 import {
   Activity,
@@ -50,6 +51,7 @@ import {
 } from "./primitives";
 import { SearchField } from "./public-shell";
 import { Catalogue } from "./catalogue";
+import { ProductDetail } from "./public-pages";
 import { FulfilmentWizard } from "./fulfilment";
 import { apiFetch } from "../lib/api";
 import { allowsPortal, homeFor } from "./account";
@@ -115,7 +117,9 @@ export function Portal({ role, section = "" }: { role: Role; section?: string })
       ? "Create fulfilment request"
       : section === "add-product"
         ? "Add product"
-        : "Order details");
+        : section === "product"
+          ? "Product"
+          : "Order details");
   return (
     <div className="portal">
       <aside className={`sidebar ${menu ? "sidebar-open" : ""}`}>
@@ -129,9 +133,9 @@ export function Portal({ role, section = "" }: { role: Role; section?: string })
             return (
               <div key={n.section}>
                 {"group" in n && <div className="nav-group">{n.group}</div>}
-                <Link
+                  <Link
                   to={n.path}
-                  className={`side-link ${section === n.section ? "active" : ""}`}
+                  className={`side-link ${section === n.section || (section === "product" && n.section === "catalogue") ? "active" : ""}`}
                   onClick={() => setMenu(false)}
                 >
                   <Icon />
@@ -229,7 +233,7 @@ export function Portal({ role, section = "" }: { role: Role; section?: string })
             <ChevronRight size={11} />
             {title}
           </div>
-          <div className="portal-title">
+          {section === "product" ? null : <div className="portal-title">
             <div>
               <h1>
                 {section
@@ -276,7 +280,7 @@ export function Portal({ role, section = "" }: { role: Role; section?: string })
                 </PageLink>
               )}
             </div>
-          </div>
+          </div>}
           {search ? (
             <>
               <SectionTitle title={`Search results for “${search}”`} />
@@ -520,7 +524,7 @@ function Overview({ role }: { role: Role }) {
           />
           <div className="product-grid">
             {catalogue.products.slice(0, 4).map((p) => (
-              <ProductCard product={p} approved key={p.id} />
+              <ProductCard product={p} approved portal key={p.id} />
             ))}
           </div>
         </section>
@@ -1001,6 +1005,7 @@ function Modal({
 }
 function Purchases({ reservation = false }: { reservation?: boolean }) {
   const queryClient = useQueryClient();
+  const catalog = useLiveCatalog();
   const reservations = useRecords<ReservationRow[]>("/reservations", reservation);
   const purchases = useRecords<PurchaseRow[]>("/purchases", !reservation);
   const [detail, setDetail] = useState<string | null>(null);
@@ -1013,6 +1018,12 @@ function Purchases({ reservation = false }: { reservation?: boolean }) {
         extra: ukDate(row.expiresAt),
         status: titleStatus(row.status),
         when: ukDate(row.createdAt),
+        imagePath:
+          row.imagePath ||
+          catalog.products.find((item) => item.id === row.productSlug || item.name === row.productName)?.imageUrl ||
+          "",
+        productSlug: row.productSlug ?? "",
+        wholesale: money((row.grossMinor || row.wholesalePriceMinor * row.quantity) / 100),
       }))
     : (purchases.data ?? []).map((row) => ({
         id: row.id,
@@ -1022,6 +1033,9 @@ function Purchases({ reservation = false }: { reservation?: boolean }) {
         extra: money(row.grossMinor / 100),
         status: titleStatus(row.status),
         when: ukDate(row.createdAt),
+        imagePath: "",
+        productSlug: "",
+        wholesale: money(row.grossMinor / 100),
       }));
   const selected = rows.find((row) => row.id === detail);
   return (
@@ -1056,8 +1070,23 @@ function Purchases({ reservation = false }: { reservation?: boolean }) {
                       <small>{row.when}</small>
                     </td>
                     <td>
-                      {row.product || "Product"}
-                      <small>{row.sku}</small>
+                      <div className="product-cell">
+                        {row.imagePath ? (
+                          <img src={row.imagePath} alt="" />
+                        ) : (
+                          <span className="product-photo-fallback" />
+                        )}
+                        <span>
+                          {row.productSlug ? (
+                            <Link to="/reseller/product/$id" params={{ id: row.productSlug }}>
+                              {row.product || "Product"}
+                            </Link>
+                          ) : (
+                            row.product || "Product"
+                          )}
+                          <small>{row.sku}</small>
+                        </span>
+                      </div>
                     </td>
                     <td>{row.quantity}</td>
                     <td>{row.extra}</td>
@@ -1083,12 +1112,25 @@ function Purchases({ reservation = false }: { reservation?: boolean }) {
       </div>
       {selected && (
         <Modal title={selected.product || "Record"} onClose={() => setDetail(null)}>
+          {selected.imagePath ? <img className="record-photo" src={selected.imagePath} alt={selected.product || "Product"} /> : null}
           <h3>{selected.product || "Product"}</h3>
+          {selected.sku ? <p className="form-note">SKU: {selected.sku}</p> : null}
           <p>
             Quantity {selected.quantity}
             <br />
             {selected.when}
           </p>
+          {reservation ? (
+            <div className="summary-line">
+              <span>Wholesale</span>
+              <strong>{selected.wholesale}</strong>
+            </div>
+          ) : null}
+          {selected.productSlug ? (
+            <PageLink to={`/reseller/product/${selected.productSlug}`} variant="outline">
+              View product
+            </PageLink>
+          ) : null}
           <div className="summary-line">
             <span>Status</span>
             <Status status={selected.status} />
@@ -3127,9 +3169,15 @@ function ActivityList({ section }: { section: string }) {
     </section>
   );
 }
+function PortalProduct() {
+  const { pathname } = useLocation();
+  const id = decodeURIComponent(pathname.split("/").filter(Boolean)[2] ?? "");
+  return <ProductDetail id={id} approved embedded />;
+}
 function PortalContent({ role, section }: { role: Role; section: string }) {
   if (!section) return <Overview role={role} />;
   if (section === "catalogue") return <Catalogue approved />;
+  if (section === "product") return <PortalProduct />;
   if (section === "products") return <ProductManagement />;
   if (section === "create-fulfilment") return <FulfilmentWizard />;
   if (section === "fulfilment" || section === "tracking")
