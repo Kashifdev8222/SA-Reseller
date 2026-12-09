@@ -3,6 +3,8 @@ import { cloneElement, isValidElement, type ButtonHTMLAttributes, type ReactElem
 const variants: Record<string, string> = {
   default: 'bg-primary text-primary-foreground shadow hover:bg-primary/90',
   outline: 'border border-input bg-background shadow-sm hover:bg-accent hover:text-accent-foreground',
+  danger: 'border border-destructive bg-background text-destructive shadow-sm hover:bg-destructive/10',
+  dangerSolid: 'border border-destructive bg-destructive text-destructive-foreground shadow-sm hover:bg-destructive/90',
   secondary: 'bg-secondary text-secondary-foreground shadow-sm hover:bg-secondary/80',
   ghost: 'hover:bg-accent hover:text-accent-foreground',
   lime: 'bg-highlight text-highlight-foreground hover:bg-highlight/85 shadow-sm',

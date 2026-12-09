@@ -2092,7 +2092,7 @@ function NameRecords({
             <Button
               type="button"
               size="sm"
-              variant="ghost"
+              variant="danger"
               onClick={() => {
                 void apiFetch<{ data: { removed: boolean } }>(`${path}/${row.id}`, { method: "DELETE" }).then((result) => {
                   toast.success(
@@ -2224,11 +2224,11 @@ function ProductManagement() {
           <SearchField value={query} onChange={setQuery} placeholder="Search products or SKU…" />
           {tab === "Products" && selectedIds.length > 0 ? (
             confirmBulk ? (
-              <Button disabled={busy} onClick={removeSelected}>
+              <Button variant="dangerSolid" disabled={busy} onClick={removeSelected}>
                 {busy ? "Deleting…" : `Confirm delete (${selectedIds.length})`}
               </Button>
             ) : (
-              <Button variant="outline" onClick={() => setConfirmBulk(true)}>
+              <Button variant="danger" onClick={() => setConfirmBulk(true)}>
                 Delete selected ({selectedIds.length})
               </Button>
             )
@@ -2326,7 +2326,7 @@ function ProductManagement() {
                             Edit
                           </Button>
                           <Button
-                            variant={confirmRow === item.id ? "default" : "ghost"}
+                            variant={confirmRow === item.id ? "dangerSolid" : "danger"}
                             size="sm"
                             disabled={busy}
                             onClick={() => {
@@ -2466,7 +2466,7 @@ function ProductManagement() {
               <Button disabled={busy}>{busy ? "Saving…" : "Save product"}</Button>
               <Button
                 type="button"
-                variant="outline"
+                variant={confirmDelete ? "dangerSolid" : "danger"}
                 disabled={busy}
                 onClick={() => {
                   if (!confirmDelete) {
