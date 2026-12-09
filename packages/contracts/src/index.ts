@@ -238,6 +238,8 @@ export const productPatchSchema = z.object({
   packingNotes: z.string().trim().nullable().optional(),
   status: z.enum(['draft', 'active', 'archived']).optional(),
   variantId: z.string().uuid().optional(),
+  sku: z.string().trim().min(1).optional(),
+  variantName: z.string().trim().min(1).optional(),
   wholesalePriceMinor: z.number().int().nonnegative().optional(),
   suggestedRetailMinor: z.number().int().nonnegative().nullable().optional(),
 });

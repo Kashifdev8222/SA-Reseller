@@ -110,6 +110,7 @@ Admin:
 | POST, PATCH | `/admin/brands` and `/admin/brands/:id` | `catalog.write` |
 | POST | `/admin/products` | `catalog.write` |
 | PATCH | `/admin/products/:id` | `catalog.write` |
+| DELETE | `/admin/products/:id` | `catalog.write` |
 | POST | `/admin/products/:id/variants` | `catalog.write` |
 | PATCH | `/admin/variants/:id` | `catalog.write` |
 | POST | `/admin/products/:id/images` | `catalog.write` |

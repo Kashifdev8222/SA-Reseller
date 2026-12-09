@@ -1,5 +1,6 @@
 import { catalogQuerySchema, imageUploadSchema, namedRecordSchema, productPatchSchema, productWriteSchema } from '@sa/contracts';
 import { Router } from 'express';
+import { z } from 'zod';
 import type { ApiEnv } from '../../lib/env.js';
 import { releaseExpiredReservations } from '../../lib/jobs.js';
 import { getServiceClient } from '../../lib/supabase.js';
@@ -263,17 +264,30 @@ export function catalogRouter(env: ApiEnv, resolveActor?: AuthResolver) {
     auth,
     requirePermission('catalog.write'),
     asyncRoute(async (req, res) => {
-      const body = namedRecordSchema.parse(req.body);
+      const body = catalogNameSchema.parse(req.body);
       const supabase = getServiceClient(env);
       const { data, error } = await supabase
         .from('categories')
-        .update({ name: body.name })
+        .update({
+          name: body.name,
+          ...(body.isActive !== undefined ? { is_active: body.isActive } : {}),
+        })
         .eq('id', req.params.id)
         .select('id, name, slug')
         .maybeSingle();
       if (error) throw new AppError(409, 'CONFLICT', 'The category could not be saved.');
       if (!data) throw new AppError(404, 'NOT_FOUND', 'Category not found.');
       res.json({ data });
+    }),
+  );
+
+  router.delete(
+    '/admin/categories/:id',
+    auth,
+    requirePermission('catalog.write'),
+    asyncRoute(async (req, res) => {
+      const outcome = await removeCatalogName(env, 'categories', 'category_id', req.params.id);
+      res.json({ data: outcome });
     }),
   );
 
@@ -291,6 +305,38 @@ export function catalogRouter(env: ApiEnv, resolveActor?: AuthResolver) {
         .single();
       if (error || !data) throw new AppError(409, 'CONFLICT', 'The brand could not be saved.');
       res.status(201).json({ data });
+    }),
+  );
+
+  router.patch(
+    '/admin/brands/:id',
+    auth,
+    requirePermission('catalog.write'),
+    asyncRoute(async (req, res) => {
+      const body = catalogNameSchema.parse(req.body);
+      const supabase = getServiceClient(env);
+      const { data, error } = await supabase
+        .from('brands')
+        .update({
+          name: body.name,
+          ...(body.isActive !== undefined ? { is_active: body.isActive } : {}),
+        })
+        .eq('id', req.params.id)
+        .select('id, name, slug')
+        .maybeSingle();
+      if (error) throw new AppError(409, 'CONFLICT', 'The brand could not be saved.');
+      if (!data) throw new AppError(404, 'NOT_FOUND', 'Brand not found.');
+      res.json({ data });
+    }),
+  );
+
+  router.delete(
+    '/admin/brands/:id',
+    auth,
+    requirePermission('catalog.write'),
+    asyncRoute(async (req, res) => {
+      const outcome = await removeCatalogName(env, 'brands', 'brand_id', req.params.id);
+      res.json({ data: outcome });
     }),
   );
 
@@ -326,7 +372,23 @@ export function catalogRouter(env: ApiEnv, resolveActor?: AuthResolver) {
         .select('*')
         .order('created_at', { ascending: false });
       if (error) throw new AppError(409, 'CONFLICT', 'The catalog could not be loaded.');
-      res.json({ data: ((data ?? []) as CardRow[]).map((row) => presentCard(row, true)) });
+      const cards = (data ?? []) as CardRow[];
+      const variantIds = cards.map((row) => row.primary_variant_id).filter((id): id is string => Boolean(id));
+      const variants = variantIds.length
+        ? await supabase.from('product_variants').select('id, sku, name').in('id', variantIds)
+        : { data: [], error: null };
+      if (variants.error) throw new AppError(409, 'CONFLICT', 'The catalog could not be loaded.');
+      const variantById = new Map((variants.data ?? []).map((row) => [row.id as string, row]));
+      res.json({
+        data: cards.map((row) => {
+          const variant = row.primary_variant_id ? variantById.get(row.primary_variant_id) : undefined;
+          return {
+            ...presentCard(row, true),
+            sku: variant?.sku ?? '',
+            variantName: variant?.name ?? 'Default',
+          };
+        }),
+      });
     }),
   );
 
@@ -393,7 +455,12 @@ export function catalogRouter(env: ApiEnv, resolveActor?: AuthResolver) {
         .maybeSingle();
       if (error) throw new AppError(409, 'CONFLICT', 'The product could not be saved.');
       if (!data) throw new AppError(404, 'NOT_FOUND', 'Product not found.');
-      if (body.wholesalePriceMinor !== undefined || body.suggestedRetailMinor !== undefined) {
+      if (
+        body.wholesalePriceMinor !== undefined ||
+        body.suggestedRetailMinor !== undefined ||
+        body.sku !== undefined ||
+        body.variantName !== undefined
+      ) {
         let variantId = body.variantId;
         if (!variantId) {
           const { data: variant } = await supabase
@@ -409,10 +476,53 @@ export function catalogRouter(env: ApiEnv, resolveActor?: AuthResolver) {
         const priceUpdate: Record<string, unknown> = {};
         if (body.wholesalePriceMinor !== undefined) priceUpdate.wholesale_price_minor = body.wholesalePriceMinor;
         if (body.suggestedRetailMinor !== undefined) priceUpdate.suggested_retail_minor = body.suggestedRetailMinor;
+        if (body.sku !== undefined) priceUpdate.sku = body.sku;
+        if (body.variantName !== undefined) priceUpdate.name = body.variantName;
         const { error: priceError } = await supabase.from('product_variants').update(priceUpdate).eq('id', variantId);
-        if (priceError) throw new AppError(409, 'CONFLICT', 'The price could not be saved.');
+        if (priceError) {
+          throw new AppError(409, 'CONFLICT', priceError.message.includes('duplicate') ? 'That SKU is already used.' : 'The price could not be saved.');
+        }
       }
       res.json({ data: { id: data.id, name: data.name, status: data.status } });
+    }),
+  );
+
+  router.delete(
+    '/admin/products/:id',
+    auth,
+    requirePermission('catalog.write'),
+    asyncRoute(async (req, res) => {
+      const supabase = getServiceClient(env);
+      const productId = req.params.id;
+      const variants = await supabase.from('product_variants').select('id').eq('product_id', productId);
+      if (variants.error) throw new AppError(409, 'CONFLICT', 'The product could not be removed.');
+      const variantIds = (variants.data ?? []).map((row) => row.id as string);
+      const onRecord = await productIsOnRecord(supabase, variantIds);
+      if (onRecord) {
+        const archived = await supabase.from('products').update({ status: 'archived' }).eq('id', productId).select('id').maybeSingle();
+        if (archived.error || !archived.data) throw new AppError(409, 'CONFLICT', 'The product could not be archived.');
+        res.json({ data: { id: productId, removed: false, archived: true } });
+        return;
+      }
+      if (variantIds.length > 0) {
+        await supabase.from('product_images').delete().eq('product_id', productId);
+        await supabase.from('inventory_balances').delete().in('variant_id', variantIds);
+        const removedVariants = await supabase.from('product_variants').delete().in('id', variantIds).select('id');
+        if (removedVariants.error) {
+          await supabase.from('products').update({ status: 'archived' }).eq('id', productId);
+          res.json({ data: { id: productId, removed: false, archived: true } });
+          return;
+        }
+      } else {
+        await supabase.from('product_images').delete().eq('product_id', productId);
+      }
+      const removed = await supabase.from('products').delete().eq('id', productId).select('id').maybeSingle();
+      if (removed.error || !removed.data) {
+        await supabase.from('products').update({ status: 'archived' }).eq('id', productId);
+        res.json({ data: { id: productId, removed: false, archived: true } });
+        return;
+      }
+      res.json({ data: { id: productId, removed: true, archived: false } });
     }),
   );
 
@@ -450,6 +560,43 @@ export function catalogRouter(env: ApiEnv, resolveActor?: AuthResolver) {
   );
 
   return router;
+}
+
+const catalogNameSchema = namedRecordSchema.extend({
+  isActive: z.boolean().optional(),
+});
+
+async function productIsOnRecord(
+  supabase: ReturnType<typeof getServiceClient>,
+  variantIds: string[],
+) {
+  if (variantIds.length === 0) return false;
+  const tables = ['reservation_items', 'purchase_items', 'fulfillment_items', 'stock_allocations', 'inventory_movements'] as const;
+  for (const table of tables) {
+    const { count, error } = await supabase.from(table).select('id', { count: 'exact', head: true }).in('variant_id', variantIds);
+    if (error) throw new AppError(409, 'CONFLICT', 'The product could not be removed.');
+    if ((count ?? 0) > 0) return true;
+  }
+  return false;
+}
+
+async function removeCatalogName(
+  env: ApiEnv,
+  table: 'categories' | 'brands',
+  productColumn: 'category_id' | 'brand_id',
+  id: string,
+) {
+  const supabase = getServiceClient(env);
+  const used = await supabase.from('products').select('id', { count: 'exact', head: true }).eq(productColumn, id);
+  if (used.error) throw new AppError(409, 'CONFLICT', 'That record could not be removed.');
+  if ((used.count ?? 0) > 0) {
+    const hidden = await supabase.from(table).update({ is_active: false }).eq('id', id).select('id').maybeSingle();
+    if (hidden.error || !hidden.data) throw new AppError(409, 'CONFLICT', 'That record could not be removed.');
+    return { id, removed: false, archived: true };
+  }
+  const removed = await supabase.from(table).delete().eq('id', id).select('id').maybeSingle();
+  if (removed.error || !removed.data) throw new AppError(409, 'CONFLICT', 'That record could not be removed.');
+  return { id, removed: true, archived: false };
 }
 
 function firstOf<T>(value: T | T[] | null): T | null {

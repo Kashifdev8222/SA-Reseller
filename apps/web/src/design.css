@@ -1377,9 +1377,36 @@ input[type="radio"] {
   align-items: center;
   gap: 10px;
 }
-.product-cell img {
+.product-cell img,
+.product-photo-fallback {
   height: 37px;
   width: 37px;
+}
+.product-photo-fallback {
+  display: block;
+  border-radius: 6px;
+  background: var(--secondary);
+}
+.catalog-filters {
+  padding: 0 18px;
+}
+.catalog-name-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+}
+.catalog-name-row input {
+  flex: 1;
+  min-width: 0;
+  height: 34px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--background);
+}
+.product-cell img {
   object-fit: cover;
   border-radius: 4px;
 }

@@ -44,7 +44,6 @@ import {
   Brand,
   PageLink,
   ProductCard,
-  ProductImage,
   Status,
   Empty,
   SectionTitle,
@@ -1529,7 +1528,16 @@ function Operations({ section }: { section: string }) {
   );
 }
 function ServiceSettings() {
+  const queryClient = useQueryClient();
   const methods = useRecords<{ id: string; name: string; code: string; isActive: boolean }[]>("/admin/shipping-methods");
+  const definitions = useRecords<{ id: string; name: string; code: string; chargeType: string; isActive: boolean }[]>(
+    "/admin/charge-definitions",
+  );
+  const rules = useRecords<
+    { id: string; amountMinor: number; chargeType: string; name: string; shippingMethodId: string | null; calculation: string }[]
+  >("/admin/charge-rules");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
   return (
     <div className="settings-grid">
       <section className="panel">
@@ -1573,7 +1581,111 @@ function ServiceSettings() {
           </table>
         </div>
         <div className="panel-body">
-          <p className="form-note">A fulfilment request stays blocked until a delivery price matches the destination.</p>
+          <p className="form-note">A fulfilment request stays blocked until a delivery price matches the destination. £0 is a free delivery. A blank price is not free.</p>
+          {(rules.data ?? []).length === 0 ? (
+            <p>No delivery price yet.</p>
+          ) : (
+            (rules.data ?? []).map((rule) => (
+              <div className="summary-line" key={rule.id}>
+                <span>
+                  {rule.name || titleStatus(rule.chargeType)}
+                  {rule.shippingMethodId
+                    ? ` · ${(methods.data ?? []).find((method) => method.id === rule.shippingMethodId)?.name ?? "Method"}`
+                    : " · Any method"}
+                </span>
+                <strong>{money(rule.amountMinor / 100)}</strong>
+              </div>
+            ))
+          )}
+          <form
+            className="mt-5"
+            onSubmit={(event) => {
+              event.preventDefault();
+              const form = event.currentTarget;
+              const data = new FormData(form);
+              const chargeType = String(data.get("chargeType") ?? "delivery");
+              const methodId = String(data.get("shippingMethodId") ?? "");
+              const amountMinor = Math.round(Number(data.get("amount") ?? 0) * 100);
+              setBusy(true);
+              setError("");
+              const run = async () => {
+                let definition = (definitions.data ?? []).find((item) => item.chargeType === chargeType && item.isActive);
+                if (!definition) {
+                  const created = await apiFetch<{ data: { id: string; name: string; code: string; chargeType: string; isActive: boolean } }>(
+                    "/admin/charge-definitions",
+                    {
+                      method: "POST",
+                      body: JSON.stringify({
+                        name: chargeType === "failed_delivery" ? "Failed delivery" : "Delivery",
+                        code: chargeType === "failed_delivery" ? "failed-delivery" : "delivery",
+                        chargeType,
+                        isActive: true,
+                      }),
+                    },
+                  );
+                  definition = created.data;
+                }
+                const existing = (rules.data ?? []).find(
+                  (rule) => rule.chargeType === chargeType && (rule.shippingMethodId ?? "") === methodId,
+                );
+                if (existing) {
+                  await apiFetch(`/admin/charge-rules/${existing.id}`, {
+                    method: "PATCH",
+                    body: JSON.stringify({ amountMinor }),
+                  });
+                  return;
+                }
+                await apiFetch("/admin/charge-rules", {
+                  method: "POST",
+                  body: JSON.stringify({
+                    chargeDefinitionId: definition.id,
+                    amountMinor,
+                    calculation: "flat",
+                    priority: 0,
+                    shippingMethodId: methodId || null,
+                  }),
+                });
+              };
+              run()
+                .then(() => {
+                  toast.success("Delivery price saved.");
+                  form.reset();
+                  void queryClient.invalidateQueries({ queryKey: ["records", "/admin/charge-rules"] });
+                  void queryClient.invalidateQueries({ queryKey: ["records", "/admin/charge-definitions"] });
+                })
+                .catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "That did not work."))
+                .finally(() => setBusy(false));
+            }}
+          >
+            <div className="form-grid">
+              <div className="field">
+                <label>Charge</label>
+                <select name="chargeType" defaultValue="delivery">
+                  <option value="delivery">Delivery</option>
+                  <option value="failed_delivery">Failed delivery</option>
+                </select>
+              </div>
+              <div className="field">
+                <label>Method</label>
+                <select name="shippingMethodId" defaultValue="">
+                  <option value="">Any method</option>
+                  {(methods.data ?? []).map((method) => (
+                    <option key={method.id} value={method.id}>
+                      {method.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="field">
+                <label>Price (£)</label>
+                <input name="amount" type="number" min="0" step="0.01" required />
+              </div>
+            </div>
+            {error ? <p className="form-note">{error}</p> : null}
+            <Button className="mt-5" disabled={busy}>
+              {busy ? "Saving…" : "Save price"}
+            </Button>
+          </form>
         </div>
       </section>
     </div>
@@ -1787,16 +1899,171 @@ function Notifications() {
     </section>
   );
 }
+type AdminProduct = {
+  id: string;
+  name: string;
+  description: string | null;
+  status: string;
+  categoryName: string | null;
+  brandName: string | null;
+  categoryId: string | null;
+  brandId: string | null;
+  variantId: string | null;
+  sku: string;
+  variantName: string;
+  suggestedRetailMinor: number | null;
+  wholesaleFromMinor: number | null;
+  availableQuantity: number;
+  imagePath: string | null;
+  packingNotes: string | null;
+};
+
+function readPhoto(file: File) {
+  return new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const text = String(reader.result ?? "");
+      const comma = text.indexOf(",");
+      resolve(comma >= 0 ? text.slice(comma + 1) : text);
+    };
+    reader.onerror = () => reject(new Error("The photo could not be read."));
+    reader.readAsDataURL(file);
+  });
+}
+
+async function saveProductPhoto(productId: string, file: File) {
+  if (file.size > 1_500_000) throw new Error("Use a JPEG, PNG, or WebP under 1.5 MB.");
+  const contentType = file.type === "image/png" || file.type === "image/webp" ? file.type : "image/jpeg";
+  await apiFetch(`/admin/products/${productId}/images`, {
+    method: "POST",
+    body: JSON.stringify({ contentType, dataBase64: await readPhoto(file), alt: file.name }),
+  });
+}
+
+function NameRecords({
+  kind,
+  rows,
+  loading,
+}: {
+  kind: "category" | "brand";
+  rows: { id: string; name: string }[];
+  loading: boolean;
+}) {
+  const queryClient = useQueryClient();
+  const path = kind === "category" ? "/admin/categories" : "/admin/brands";
+  const listPath = kind === "category" ? "/catalog/categories" : "/catalog/brands";
+  const label = kind === "category" ? "category" : "brand";
+  const refresh = () => {
+    void queryClient.invalidateQueries({ queryKey: ["records", listPath] });
+    void queryClient.invalidateQueries({ queryKey: ["records", "/admin/catalog"] });
+  };
+  return (
+    <div className="panel-body">
+      {loading ? (
+        <p>Loading…</p>
+      ) : rows.length === 0 ? (
+        <p>None yet.</p>
+      ) : (
+        rows.map((row) => (
+          <form
+            className="catalog-name-row"
+            key={row.id}
+            onSubmit={(event) => {
+              event.preventDefault();
+              const name = String(new FormData(event.currentTarget).get("name") ?? "");
+              void apiFetch(`${path}/${row.id}`, { method: "PATCH", body: JSON.stringify({ name }) })
+                .then(() => {
+                  toast.success("Saved.");
+                  refresh();
+                })
+                .catch((reason: unknown) => toast.error(reason instanceof Error ? reason.message : "That did not work."));
+            }}
+          >
+            <input name="name" defaultValue={row.name} aria-label={row.name} required />
+            <Button type="submit" size="sm" variant="outline">
+              Save
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              onClick={() => {
+                void apiFetch<{ data: { removed: boolean } }>(`${path}/${row.id}`, { method: "DELETE" }).then((result) => {
+                  toast.success(
+                    result.data.removed
+                      ? `${label.charAt(0).toUpperCase()}${label.slice(1)} removed.`
+                      : `Hidden from the shop. Products still use this ${label}.`,
+                  );
+                  refresh();
+                });
+              }}
+            >
+              Remove
+            </Button>
+          </form>
+        ))
+      )}
+      <form
+        className="mt-5"
+        onSubmit={(event) => {
+          event.preventDefault();
+          const form = event.currentTarget;
+          const name = String(new FormData(form).get("name") ?? "");
+          void apiFetch(path, { method: "POST", body: JSON.stringify({ name }) }).then(() => {
+            toast.success("Saved.");
+            form.reset();
+            refresh();
+          });
+        }}
+      >
+        <div className="field">
+          <label>{kind === "category" ? "New category" : "New brand"}</label>
+          <input name="name" required />
+        </div>
+        <Button>Add</Button>
+      </form>
+    </div>
+  );
+}
 function ProductManagement() {
   const queryClient = useQueryClient();
   const [query, setQuery] = useState("");
+  const [status, setStatus] = useState("all");
   const [edit, setEdit] = useState<string | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [tab, setTab] = useState("Products");
   const [error, setError] = useState("");
-  const { products: liveProducts } = useLiveCatalog();
+  const [busy, setBusy] = useState(false);
+  const products = useRecords<AdminProduct[]>("/admin/catalog");
   const categories = useRecords<{ id: string; name: string }[]>("/catalog/categories");
   const brands = useRecords<{ id: string; name: string }[]>("/catalog/brands");
-  const product = liveProducts.find((p) => p.id === edit);
+  const rows = products.data ?? [];
+  const product = rows.find((item) => item.id === edit);
+  const visible = rows.filter((item) => {
+    const matchesQuery = `${item.name} ${item.sku} ${item.categoryName ?? ""}`.toLowerCase().includes(query.toLowerCase());
+    return matchesQuery && (status === "all" || item.status === status);
+  });
+  const refreshCatalog = () => {
+    void queryClient.invalidateQueries({ queryKey: ["records", "/admin/catalog"] });
+    void queryClient.invalidateQueries({ queryKey: ["catalog"] });
+  };
+  const removeProduct = (item: AdminProduct) => {
+    setBusy(true);
+    setError("");
+    void apiFetch<{ data: { removed: boolean; archived: boolean } }>(`/admin/products/${item.id}`, { method: "DELETE" })
+      .then((result) => {
+        toast.success(
+          result.data.removed
+            ? "Product deleted."
+            : "This product is on past orders, so it was archived and taken off the shop.",
+        );
+        refreshCatalog();
+        setEdit(null);
+        setConfirmDelete(false);
+      })
+      .catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "That did not work."))
+      .finally(() => setBusy(false));
+  };
   return (
     <>
       <div className="category-tabs">
@@ -1820,107 +2087,129 @@ function ProductManagement() {
           </PageLink>
         </div>
         {tab === "Products" ? (
-          <div className="table-scroll">
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th>Product</th>
-                  <th>Wholesale</th>
-                  <th>Suggested retail</th>
-                  <th>Stock</th>
-                  <th>Status</th>
-                  <th />
-                </tr>
-              </thead>
-              <tbody>
-                {liveProducts
-                  .filter((p) => `${p.name} ${p.sku}`.toLowerCase().includes(query.toLowerCase()))
-                  .map((p) => (
-                    <tr key={p.id}>
-                      <td>
-                        <div className="product-cell">
-                          <ProductImage product={p} />
-                          <span>
-                            {p.name}
-                            <small>{p.sku}</small>
-                          </span>
-                        </div>
-                      </td>
-                      <td>{money(p.price)}</td>
-                      <td>{money(p.retail)}</td>
-                      <td>{p.stock}</td>
-                      <td>
-                        <Status status="Active" />
-                      </td>
-                      <td>
-                        <Button variant="outline" size="sm" onClick={() => setEdit(p.id)}>
-                          Edit product
-                        </Button>
-                      </td>
+          <>
+            <div className="category-tabs catalog-filters">
+              {[
+                ["all", "All"],
+                ["active", "Active"],
+                ["draft", "Draft"],
+                ["archived", "Archived"],
+              ].map(([value, label]) => (
+                <Button key={value} variant="ghost" className={status === value ? "tab-selected" : ""} onClick={() => setStatus(value)}>
+                  {label}
+                </Button>
+              ))}
+            </div>
+            <div className="table-scroll">
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>Product</th>
+                    <th>Wholesale</th>
+                    <th>Suggested retail</th>
+                    <th>Stock</th>
+                    <th>Status</th>
+                    <th />
+                  </tr>
+                </thead>
+                <tbody>
+                  {visible.length === 0 ? (
+                    <tr>
+                      <td colSpan={6}>{products.isLoading ? "Loading…" : "No products in this list."}</td>
                     </tr>
-                  ))}
-              </tbody>
-            </table>
-          </div>
+                  ) : (
+                    visible.map((item) => (
+                      <tr key={item.id}>
+                        <td>
+                          <div className="product-cell">
+                            {item.imagePath ? <img src={item.imagePath} alt="" /> : <span className="product-photo-fallback" />}
+                            <span>
+                              {item.name}
+                              <small>
+                                {item.sku || "No SKU"}
+                                {item.categoryName ? ` · ${item.categoryName}` : ""}
+                              </small>
+                            </span>
+                          </div>
+                        </td>
+                        <td>{money((item.wholesaleFromMinor ?? 0) / 100)}</td>
+                        <td>{money((item.suggestedRetailMinor ?? 0) / 100)}</td>
+                        <td>{item.availableQuantity}</td>
+                        <td>
+                          <Status status={titleStatus(item.status)} />
+                        </td>
+                        <td>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => {
+                              setError("");
+                              setConfirmDelete(false);
+                              setEdit(item.id);
+                            }}
+                          >
+                            Edit
+                          </Button>
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </>
         ) : (
-          <div className="panel-body">
-            {(tab === "Categories" ? categories.data ?? [] : brands.data ?? []).map((row) => (
-              <div className="summary-line" key={row.id}>
-                <strong>{row.name}</strong>
-                <Status status="Active" />
-              </div>
-            ))}
-            <form
-              className="mt-5"
-              onSubmit={(event) => {
-                event.preventDefault();
-                const form = event.currentTarget;
-                const name = String(new FormData(form).get("name") ?? "");
-                void apiFetch(tab === "Categories" ? "/admin/categories" : "/admin/brands", {
-                  method: "POST",
-                  body: JSON.stringify({ name }),
-                }).then(() => {
-                  toast.success("Saved.");
-                  form.reset();
-                  void queryClient.invalidateQueries({ queryKey: ["records", tab === "Categories" ? "/catalog/categories" : "/catalog/brands"] });
-                });
-              }}
-            >
-              <div className="field">
-                <label>{tab === "Categories" ? "New category" : "New brand"}</label>
-                <input name="name" required />
-              </div>
-              <Button>Add</Button>
-            </form>
-          </div>
+          <NameRecords
+            kind={tab === "Categories" ? "category" : "brand"}
+            rows={tab === "Categories" ? categories.data ?? [] : brands.data ?? []}
+            loading={tab === "Categories" ? categories.isLoading : brands.isLoading}
+          />
         )}
       </div>
       {product && (
-        <Modal title={`Edit ${product.name}`} onClose={() => setEdit(null)}>
+        <Modal
+          title={`Edit ${product.name}`}
+          onClose={() => {
+            setEdit(null);
+            setConfirmDelete(false);
+          }}
+        >
           <form
+            key={product.id}
             onSubmit={(event) => {
               event.preventDefault();
-              if (!product.productId) return;
-              const form = new FormData(event.currentTarget);
+              const formEl = event.currentTarget;
+              const form = new FormData(formEl);
               const pounds = (name: string) => Math.round(Number(form.get(name)) * 100);
+              const photo = form.get("photo");
+              setBusy(true);
               setError("");
-              void apiFetch(`/admin/products/${product.productId}`, {
-                method: "PATCH",
-                body: JSON.stringify({
-                  name: String(form.get("name") ?? ""),
-                  description: String(form.get("description") ?? ""),
-                  status: String(form.get("status") ?? "active"),
-                  variantId: product.variantId,
-                  wholesalePriceMinor: pounds("wholesale"),
-                  suggestedRetailMinor: pounds("retail"),
-                }),
-              })
+              const run = async () => {
+                await apiFetch(`/admin/products/${product.id}`, {
+                  method: "PATCH",
+                  body: JSON.stringify({
+                    name: String(form.get("name") ?? ""),
+                    description: String(form.get("description") ?? ""),
+                    categoryId: String(form.get("categoryId") ?? "") || null,
+                    brandId: String(form.get("brandId") ?? "") || null,
+                    packingNotes: String(form.get("packingNotes") ?? "") || null,
+                    status: String(form.get("status") ?? "active"),
+                    ...(product.variantId ? { variantId: product.variantId } : {}),
+                    sku: String(form.get("sku") ?? ""),
+                    wholesalePriceMinor: pounds("wholesale"),
+                    suggestedRetailMinor: pounds("retail"),
+                  }),
+                });
+                if (photo instanceof File && photo.size > 0) await saveProductPhoto(product.id, photo);
+              };
+              run()
                 .then(() => {
                   toast.success("Product saved.");
-                  void queryClient.invalidateQueries({ queryKey: ["catalog"] });
+                  refreshCatalog();
                   setEdit(null);
                 })
-                .catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "That did not work."));
+                .catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "That did not work."))
+                .finally(() => setBusy(false));
             }}
           >
             <div className="form-grid">
@@ -1930,31 +2219,82 @@ function ProductManagement() {
               </div>
               <div className="field">
                 <label>SKU</label>
-                <input value={product.sku} readOnly aria-label="SKU" />
+                <input name="sku" defaultValue={product.sku} required />
+              </div>
+              <div className="field">
+                <label>Category</label>
+                <select name="categoryId" defaultValue={product.categoryId ?? ""}>
+                  <option value="">No category</option>
+                  {(categories.data ?? []).map((row) => (
+                    <option key={row.id} value={row.id}>
+                      {row.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="field">
+                <label>Brand</label>
+                <select name="brandId" defaultValue={product.brandId ?? ""}>
+                  <option value="">No brand</option>
+                  {(brands.data ?? []).map((row) => (
+                    <option key={row.id} value={row.id}>
+                      {row.name}
+                    </option>
+                  ))}
+                </select>
               </div>
               <div className="field">
                 <label>Wholesale price (£)</label>
-                <input name="wholesale" type="number" step="0.01" min="0" defaultValue={product.price} required />
+                <input name="wholesale" type="number" step="0.01" min="0" defaultValue={((product.wholesaleFromMinor ?? 0) / 100).toFixed(2)} required />
               </div>
               <div className="field">
                 <label>Suggested retail price (£)</label>
-                <input name="retail" type="number" step="0.01" min="0" defaultValue={product.retail} required />
+                <input name="retail" type="number" step="0.01" min="0" defaultValue={((product.suggestedRetailMinor ?? 0) / 100).toFixed(2)} required />
               </div>
             </div>
             <div className="field mt-5">
               <label>Description</label>
-              <textarea name="description" defaultValue={product.description} />
+              <textarea name="description" defaultValue={product.description ?? ""} />
+            </div>
+            <div className="field">
+              <label>Packing note for the warehouse</label>
+              <textarea name="packingNotes" defaultValue={product.packingNotes ?? ""} />
+            </div>
+            <div className="field">
+              <label>Replace photo</label>
+              <input name="photo" type="file" accept="image/jpeg,image/png,image/webp" />
             </div>
             <div className="field">
               <label>Status</label>
-              <select name="status" defaultValue="active">
+              <select name="status" defaultValue={product.status}>
                 <option value="active">Active</option>
                 <option value="draft">Draft</option>
                 <option value="archived">Archived</option>
               </select>
             </div>
             {error ? <p className="form-note">{error}</p> : null}
-            <Button>Save product</Button>
+            <div className="quick-actions">
+              <Button disabled={busy}>{busy ? "Saving…" : "Save product"}</Button>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={busy}
+                onClick={() => {
+                  if (!confirmDelete) {
+                    setConfirmDelete(true);
+                    return;
+                  }
+                  removeProduct(product);
+                }}
+              >
+                {confirmDelete ? "Confirm delete" : "Delete"}
+              </Button>
+            </div>
+            {confirmDelete ? (
+              <p className="form-note">
+                Delete removes a product that has never been ordered. A product already on an order is archived instead, so the old order stays readable.
+              </p>
+            ) : null}
           </form>
         </Modal>
       )}
@@ -1965,6 +2305,7 @@ function ProductForm() {
   const queryClient = useQueryClient();
   const categories = useRecords<{ id: string; name: string }[]>("/catalog/categories");
   const brands = useRecords<{ id: string; name: string }[]>("/catalog/brands");
+  const warehouses = useRecords<{ id: string; name: string }[]>("/admin/warehouses");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   return (
@@ -1981,12 +2322,16 @@ function ProductForm() {
             const pounds = (name: string) => Math.round(Number(data.get(name)) * 100);
             setBusy(true);
             setError("");
-            void apiFetch("/admin/products", {
+            const photo = data.get("photo");
+            const opening = Number(data.get("opening") ?? 0);
+            const warehouseId = String(data.get("warehouseId") ?? "");
+            void apiFetch<{ data: { id: string; variantId: string } }>("/admin/products", {
               method: "POST",
               body: JSON.stringify({
                 name: String(data.get("name") ?? ""),
                 sku: String(data.get("sku") ?? ""),
                 description: String(data.get("description") ?? ""),
+                packingNotes: String(data.get("packingNotes") ?? "") || null,
                 variantName: String(data.get("variantName") ?? "Default") || "Default",
                 categoryId: String(data.get("categoryId") ?? "") || null,
                 brandId: String(data.get("brandId") ?? "") || null,
@@ -1995,10 +2340,23 @@ function ProductForm() {
                 suggestedRetailMinor: pounds("retail"),
               }),
             })
-              .then(() => {
+              .then(async (created) => {
+                if (photo instanceof File && photo.size > 0) await saveProductPhoto(created.data.id, photo);
+                if (opening > 0 && warehouseId) {
+                  await apiFetch("/inventory/receipts", {
+                    method: "POST",
+                    body: JSON.stringify({
+                      warehouseId,
+                      variantId: created.data.variantId,
+                      quantity: opening,
+                      reason: "Opening stock",
+                    }),
+                  });
+                }
                 toast.success("Product added.");
                 form.reset();
                 void queryClient.invalidateQueries({ queryKey: ["catalog"] });
+                void queryClient.invalidateQueries({ queryKey: ["records", "/admin/catalog"] });
               })
               .catch((reason: unknown) => setError(reason instanceof Error ? reason.message : "That did not work."))
               .finally(() => setBusy(false));
@@ -2054,10 +2412,33 @@ function ProductForm() {
                 <option value="draft">Draft</option>
               </select>
             </div>
+            <div className="field">
+              <label>Opening stock</label>
+              <input name="opening" type="number" min="0" step="1" defaultValue="0" />
+            </div>
+            <div className="field">
+              <label>Warehouse for that stock</label>
+              <select name="warehouseId" defaultValue={(warehouses.data ?? [])[0]?.id ?? ""}>
+                <option value="">No opening stock</option>
+                {(warehouses.data ?? []).map((row) => (
+                  <option key={row.id} value={row.id}>
+                    {row.name}
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
           <div className="field mt-5">
             <label>Description</label>
             <textarea name="description" />
+          </div>
+          <div className="field">
+            <label>Packing note for the warehouse</label>
+            <textarea name="packingNotes" />
+          </div>
+          <div className="field">
+            <label>Photo</label>
+            <input name="photo" type="file" accept="image/jpeg,image/png,image/webp" />
           </div>
           {error ? <p className="form-note">{error}</p> : null}
           <Button disabled={busy}>{busy ? "Saving…" : "Save product"}</Button>
