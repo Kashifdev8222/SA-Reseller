@@ -1376,8 +1376,11 @@ function Resellers() {
           <table className="data-table">
             <thead>
               <tr>
-                <th>Business</th>
-                <th>Contact</th>
+                <th>Business name</th>
+                <th>Full name</th>
+                <th>Business email</th>
+                <th>Phone number</th>
+                <th>Town / city</th>
                 <th>Joined</th>
                 <th>Status</th>
                 <th />
@@ -1386,16 +1389,18 @@ function Resellers() {
             <tbody>
               {rows.length === 0 ? (
                 <tr>
-                  <td colSpan={5}>No reseller accounts yet.</td>
+                  <td colSpan={8}>No reseller accounts yet.</td>
                 </tr>
               ) : (
                 rows.map((row) => (
                   <tr key={row.id}>
                     <td>
                       <strong>{row.businessName}</strong>
-                      <small>{row.email}</small>
                     </td>
-                    <td>{row.contactName}</td>
+                    <td>{row.fullName || row.contactName}</td>
+                    <td>{row.email}</td>
+                    <td>{row.phone || "—"}</td>
+                    <td>{row.city || "—"}</td>
                     <td>{ukDate(row.createdAt) || "—"}</td>
                     <td>
                       <Status status={titleStatus(row.status)} />
@@ -1414,12 +1419,42 @@ function Resellers() {
       </div>
       {current && (
         <Modal title={current.businessName} onClose={() => setSelected(null)}>
-          <h3>{current.contactName}</h3>
-          <p>
-            {current.email}
-            <br />
-            Status: {titleStatus(current.status)}
-          </p>
+          <div className="summary-line">
+            <span>Full name</span>
+            <strong>{current.fullName || current.contactName}</strong>
+          </div>
+          <div className="summary-line">
+            <span>Business email</span>
+            <strong>{current.email}</strong>
+          </div>
+          <div className="summary-line">
+            <span>Phone number</span>
+            <strong>{current.phone || "—"}</strong>
+          </div>
+          <div className="summary-line">
+            <span>Business website</span>
+            <strong>{current.website || "—"}</strong>
+          </div>
+          <div className="summary-line">
+            <span>Company number</span>
+            <strong>{current.companyNumber || "—"}</strong>
+          </div>
+          <div className="summary-line">
+            <span>Business address</span>
+            <strong>{current.addressLine1 || "—"}</strong>
+          </div>
+          <div className="summary-line">
+            <span>Town / city</span>
+            <strong>{current.city || "—"}</strong>
+          </div>
+          <div className="summary-line">
+            <span>UK postcode</span>
+            <strong>{current.postalCode || "—"}</strong>
+          </div>
+          <div className="summary-line">
+            <span>Status</span>
+            <strong>{titleStatus(current.status)}</strong>
+          </div>
           <div className="quick-actions">
             {current.status !== "active" ? (
               <Button onClick={() => review(current.id, "approve")}>
@@ -1459,7 +1494,12 @@ function Resellers() {
                   businessName: String(form.get("businessName") ?? ""),
                   email: String(form.get("email") ?? ""),
                   password: String(form.get("password") ?? ""),
-                  phone: String(form.get("phone") ?? "") || null,
+                  phone: String(form.get("phone") ?? ""),
+                  website: String(form.get("website") ?? "") || null,
+                  companyNumber: String(form.get("companyNumber") ?? "") || null,
+                  addressLine1: String(form.get("addressLine1") ?? ""),
+                  city: String(form.get("city") ?? ""),
+                  postalCode: String(form.get("postalCode") ?? ""),
                   approve: form.get("approve") === "on",
                 }),
               })
@@ -1474,7 +1514,7 @@ function Resellers() {
           >
             <div className="form-grid">
               <div className="field">
-                <label>Contact name</label>
+                <label>Full name</label>
                 <input name="fullName" required />
               </div>
               <div className="field">
@@ -1482,18 +1522,38 @@ function Resellers() {
                 <input name="businessName" required />
               </div>
               <div className="field">
-                <label>Email</label>
+                <label>Business email</label>
                 <input name="email" type="email" required />
+              </div>
+              <div className="field">
+                <label>Phone number</label>
+                <input name="phone" required />
+              </div>
+              <div className="field">
+                <label>Business website (optional)</label>
+                <input name="website" />
+              </div>
+              <div className="field">
+                <label>Company number (optional)</label>
+                <input name="companyNumber" />
+              </div>
+              <div className="field form-full">
+                <label>Business address</label>
+                <input name="addressLine1" required />
+              </div>
+              <div className="field">
+                <label>Town / city</label>
+                <input name="city" required />
+              </div>
+              <div className="field">
+                <label>UK postcode</label>
+                <input name="postalCode" required />
               </div>
               <div className="field">
                 <label>Password</label>
                 <PasswordInput name="password" minLength={8} required autoComplete="new-password" />
               </div>
-              <div className="field">
-                <label>Phone</label>
-                <input name="phone" />
-              </div>
-              <label className="check-field">
+              <label className="check-field form-full">
                 <input name="approve" type="checkbox" defaultChecked />
                 Approve now so they can trade
               </label>

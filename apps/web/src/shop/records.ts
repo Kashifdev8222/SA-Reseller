@@ -63,7 +63,14 @@ export type ResellerRow = {
   status: string;
   businessName: string;
   contactName: string;
+  fullName?: string;
   email: string;
+  phone?: string | null;
+  website?: string | null;
+  companyNumber?: string | null;
+  addressLine1?: string;
+  city?: string;
+  postalCode?: string;
   createdAt?: string;
 };
 

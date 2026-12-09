@@ -144,8 +144,10 @@ Seed permissions are listed in `docs/API.md`.
 | id | PK |
 | profile_id | Unique FK |
 | business_name | |
-| contact_name | |
+| contact_name | Same person as the account full name |
 | phone | |
+| website | Optional business website from registration |
+| company_number | Optional UK company number from registration |
 | status | `pending`, `active`, `suspended`, `rejected` |
 | brand_name | Shown on direct-to-customer parcels |
 | branding_details | Short branding text shown with the logo |

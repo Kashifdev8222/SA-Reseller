@@ -69,7 +69,17 @@ export const adminResellerSchema = z.object({
   businessName: z.string().trim().min(1),
   email: z.string().trim().email(),
   password: z.string().min(8, 'Use at least 8 characters'),
-  phone: z.string().trim().nullable().optional(),
+  phone: z.string().trim().min(1, 'Enter a phone number'),
+  website: z.string().trim().max(300).nullable().optional(),
+  companyNumber: z.string().trim().max(40).nullable().optional(),
+  addressLine1: z.string().trim().min(1, 'Enter the business address').max(200),
+  city: z.string().trim().min(1, 'Enter the town or city').max(80),
+  postalCode: z
+    .string()
+    .trim()
+    .min(1, 'Enter the postcode')
+    .max(12)
+    .transform((value) => value.toUpperCase()),
   approve: z.boolean().default(true),
 });
 

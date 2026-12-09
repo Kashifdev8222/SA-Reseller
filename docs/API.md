@@ -84,7 +84,7 @@ Staff accounts are created by an administrator with a password. No invitation em
 | PATCH | `/admin/staff/:id/password` | `identity.staff.manage` |
 | PATCH | `/admin/users/:id/roles` | `identity.staff.manage` |
 | PATCH | `/admin/users/:id/status` | `identity.staff.manage` |
-| GET, POST | `/admin/resellers` | `identity.reseller.review` |
+| GET, POST | `/admin/resellers` | `identity.reseller.review`. POST takes the same business details as public registration: full name, business name, business email, phone number, optional website, optional company number, business address, town, UK postcode, password, and whether to approve now. |
 | POST | `/admin/resellers/:id/approve` | `identity.reseller.review` |
 | POST | `/admin/resellers/:id/reject` | `identity.reseller.review` |
 | POST | `/admin/resellers/:id/suspend` | `identity.reseller.review` |

@@ -361,7 +361,7 @@ export function identityRouter(env: ApiEnv, resolveActor?: AuthResolver) {
       const { data, error, count } = await supabase
         .from('reseller_profiles')
         .select(
-          'id, status, business_name, contact_name, phone, brand_name, branding_details, created_at, profiles!reseller_profiles_profile_id_fkey(email, full_name)',
+          'id, status, business_name, contact_name, phone, website, company_number, brand_name, branding_details, created_at, profiles!reseller_profiles_profile_id_fkey(email, full_name), reseller_addresses(line1, city, postal_code, is_default)',
           { count: 'exact' },
         )
         .order('created_at', { ascending: false })
@@ -370,12 +370,23 @@ export function identityRouter(env: ApiEnv, resolveActor?: AuthResolver) {
       res.json({
         data: (data ?? []).map((row) => {
           const profile = asOne(row.profiles as { email: string; full_name: string } | { email: string; full_name: string }[] | null);
+          const address = businessAddress(
+            row.reseller_addresses as
+              | { line1: string; city: string; postal_code: string; is_default: boolean }
+              | { line1: string; city: string; postal_code: string; is_default: boolean }[]
+              | null,
+          );
           return {
             id: row.id,
             status: row.status,
             businessName: row.business_name,
             contactName: row.contact_name,
             phone: row.phone,
+            website: row.website,
+            companyNumber: row.company_number,
+            addressLine1: address?.line1 ?? '',
+            city: address?.city ?? '',
+            postalCode: address?.postal_code ?? '',
             brandName: row.brand_name,
             brandingDetails: row.branding_details,
             email: profile?.email ?? '',
@@ -409,6 +420,12 @@ export function identityRouter(env: ApiEnv, resolveActor?: AuthResolver) {
           account_type: 'reseller',
           full_name: body.fullName,
           business_name: body.businessName,
+          phone: body.phone,
+          website: body.website ?? '',
+          company_number: body.companyNumber ?? '',
+          address_line1: body.addressLine1,
+          city: body.city,
+          postal_code: body.postalCode,
         },
       });
       if (created.error || !created.data.user) {
@@ -429,7 +446,9 @@ export function identityRouter(env: ApiEnv, resolveActor?: AuthResolver) {
             profile_id: userId,
             business_name: body.businessName,
             contact_name: body.fullName,
-            phone: emptyToNull(body.phone),
+            phone: body.phone,
+            website: emptyToNull(body.website),
+            company_number: emptyToNull(body.companyNumber),
             ...approval,
           })
           .select('id')
@@ -442,12 +461,18 @@ export function identityRouter(env: ApiEnv, resolveActor?: AuthResolver) {
           .update({
             business_name: body.businessName,
             contact_name: body.fullName,
-            phone: emptyToNull(body.phone),
+            phone: body.phone,
+            website: emptyToNull(body.website),
+            company_number: emptyToNull(body.companyNumber),
             ...approval,
           })
           .eq('id', resellerId);
         if (updated.error) throw new AppError(409, 'CONFLICT', 'The reseller profile could not be saved');
       }
+      const profileUpdate = await supabase.from('profiles').update({ full_name: body.fullName, phone: body.phone }).eq('id', userId);
+      if (profileUpdate.error) throw new AppError(409, 'CONFLICT', 'The reseller profile could not be saved');
+      if (!resellerId) throw new AppError(409, 'CONFLICT', 'The reseller profile could not be created');
+      await saveBusinessAddress(env, resellerId, body);
       res.status(201).json({ data: { id: resellerId, email: body.email, status: body.approve ? 'active' : 'pending' } });
     }),
   );
@@ -485,6 +510,48 @@ function activeReseller(res: { locals: { actor?: Actor } }) {
     throw new AppError(403, 'FORBIDDEN', 'Only an active reseller can manage delivery addresses');
   }
   return actor as Actor & { reseller: NonNullable<Actor['reseller']> };
+}
+
+async function saveBusinessAddress(
+  env: ApiEnv,
+  resellerProfileId: string,
+  body: { fullName: string; phone: string; addressLine1: string; city: string; postalCode: string },
+) {
+  const supabase = getServiceClient(env);
+  const row = {
+    label: 'Business',
+    recipient_name: body.fullName,
+    phone: body.phone,
+    line1: body.addressLine1,
+    city: body.city,
+    postal_code: body.postalCode,
+    country_code: 'GB',
+    is_default: true,
+  };
+  const existing = await supabase
+    .from('reseller_addresses')
+    .select('id')
+    .eq('reseller_profile_id', resellerProfileId)
+    .eq('is_default', true)
+    .maybeSingle();
+  if (existing.error) throw new AppError(409, 'CONFLICT', 'The business address could not be saved');
+  if (existing.data?.id) {
+    const updated = await supabase.from('reseller_addresses').update(row).eq('id', existing.data.id);
+    if (updated.error) throw new AppError(409, 'CONFLICT', 'The business address could not be saved');
+    return;
+  }
+  const inserted = await supabase.from('reseller_addresses').insert({ reseller_profile_id: resellerProfileId, ...row });
+  if (inserted.error) throw new AppError(409, 'CONFLICT', 'The business address could not be saved');
+}
+
+function businessAddress(
+  value:
+    | { line1: string; city: string; postal_code: string; is_default: boolean }
+    | { line1: string; city: string; postal_code: string; is_default: boolean }[]
+    | null,
+) {
+  const rows = !value ? [] : Array.isArray(value) ? value : [value];
+  return rows.find((row) => row.is_default) ?? rows[0] ?? null;
 }
 
 async function clearDefaultAddress(env: ApiEnv, resellerProfileId: string) {

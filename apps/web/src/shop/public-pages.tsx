@@ -298,6 +298,12 @@ export function AccountPage({ type }: { type: "register" | "login" | "forgot-pas
                         account_type: "reseller",
                         full_name: String(form.get("fullName") ?? ""),
                         business_name: String(form.get("businessName") ?? ""),
+                        phone: String(form.get("phone") ?? ""),
+                        website: String(form.get("website") ?? ""),
+                        company_number: String(form.get("companyNumber") ?? ""),
+                        address_line1: String(form.get("addressLine1") ?? ""),
+                        city: String(form.get("city") ?? ""),
+                        postal_code: String(form.get("postalCode") ?? ""),
                       },
                     },
                   });
@@ -358,9 +364,21 @@ export function AccountPage({ type }: { type: "register" | "login" | "forgot-pas
                           ? "fullName"
                           : f === "Business name"
                             ? "businessName"
-                            : f.toLowerCase().includes("email")
-                              ? "email"
-                              : f
+                            : f === "Phone number"
+                              ? "phone"
+                              : f === "Business website (optional)"
+                                ? "website"
+                                : f === "Company number (optional)"
+                                  ? "companyNumber"
+                                  : f === "Business address"
+                                    ? "addressLine1"
+                                    : f === "Town / city"
+                                      ? "city"
+                                      : f === "UK postcode"
+                                        ? "postalCode"
+                                        : f.toLowerCase().includes("email")
+                                          ? "email"
+                                          : f
                       }
                       type={f.toLowerCase().includes("email") ? "email" : "text"}
                       required={!f.includes("optional")}
